@@ -337,6 +337,7 @@ export default function StatisticsScreen() {
           setBudgetModalVisible(false);
           setEditingBudget(null);
         }}
+        scrollable
       >
         <Text style={s.sheetTitle}>
           {editingBudget ? t('editBudgetTitle') : t('setBudgetTitle')}

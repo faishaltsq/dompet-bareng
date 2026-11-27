@@ -16,7 +16,6 @@ import {
   Animated as RNAnimated,
   KeyboardAvoidingView,
   Platform,
-  Keyboard,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -40,6 +39,8 @@ import { useLanguage } from '@/context/LanguageContext';
 import { parseTransaction, chatWithContext, isAIAvailable, ParsedTransaction } from '@/lib/gemini';
 import { formatRupiah, getCategoryMeta } from '@/lib/utils';
 import { Colors, Shadows, Radius } from '@/constants/theme';
+import { useKeyboardFrame } from '@/hooks/useKeyboardFrame';
+import { keyboardOverlap } from '@/lib/keyboardLayout';
 import {
   evaluateCompanion,
   getQuickChips,
@@ -103,7 +104,11 @@ export function MascotOverlay() {
   const [parsedTx, setParsedTx] = useState<ParsedTransaction | null>(null);
   const [aiOnline, setAiOnline] = useState<boolean | null>(null);
   const [checkingAi, setCheckingAi] = useState(false);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const keyboard = useKeyboardFrame();
+  const [overlayHeight, setOverlayHeight] = useState(SCREEN_HEIGHT);
+  // Edge-to-edge modal: lift by the covered part of the screen (keyboard + nav bar),
+  // not by the reported keyboard height, which excludes the nav bar on Android.
+  const keyboardLift = keyboard.visible ? keyboardOverlap(overlayHeight, keyboard.screenY) : 0;
   const [panicStopped, setPanicStopped] = useState(false); // stop getar setelah diklik
 
   const isMountedRef = useRef(true);
@@ -113,26 +118,6 @@ export function MascotOverlay() {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-    const onShow = (e: any) => {
-      setKeyboardHeight(e.endCoordinates?.height || 0);
-    };
-    const onHide = () => {
-      setKeyboardHeight(0);
-    };
-
-    const subShow = Keyboard.addListener(showEvent, onShow);
-    const subHide = Keyboard.addListener(hideEvent, onHide);
-
-    return () => {
-      subShow.remove();
-      subHide.remove();
     };
   }, []);
 
@@ -525,7 +510,13 @@ export function MascotOverlay() {
         animationType="slide"
         onRequestClose={() => setModalVisible(false)}
       >
-        <View style={s.modalOverlay}>
+        <View
+          style={s.modalOverlay}
+          onLayout={e => {
+            const h = e.nativeEvent.layout.height;
+            if (h > 0 && Math.abs(h - overlayHeight) > 1) setOverlayHeight(h);
+          }}
+        >
           <TouchableOpacity
             style={s.modalBackdrop}
             activeOpacity={1}
@@ -536,7 +527,11 @@ export function MascotOverlay() {
             style={[
               s.bottomSheet,
               {
-                paddingBottom: keyboardHeight > 0 ? keyboardHeight + 16 : Math.max(insets.bottom, 16),
+                paddingBottom: keyboardLift > 0 ? 12 : Math.max(insets.bottom, 16),
+                marginBottom: keyboardLift,
+                maxHeight: keyboardLift > 0
+                  ? Math.max(260, keyboard.screenY - insets.top - 12)
+                  : SCREEN_HEIGHT * 0.75,
                 transform: [{ translateY: sheetTranslateY }],
               },
             ]}
@@ -574,7 +569,7 @@ export function MascotOverlay() {
             <ScrollView
               style={[
                 s.sheetScroll,
-                keyboardHeight > 0 && { maxHeight: Math.max(120, SCREEN_HEIGHT - keyboardHeight - 240) },
+                keyboardLift > 0 && { maxHeight: Math.max(120, keyboard.screenY - insets.top - 230) },
               ]}
               contentContainerStyle={s.sheetScrollContent}
               keyboardShouldPersistTaps="handled"

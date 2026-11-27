@@ -6,10 +6,14 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  ScrollView,
+  type LayoutChangeEvent,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Radius, Shadows } from '@/constants/theme';
 import { Ionicons } from '@expo/vector-icons';
+import KeyboardAwareScrollView from '@/components/KeyboardAwareScrollView';
+import { useKeyboardFrame } from '@/hooks/useKeyboardFrame';
+import { keyboardOverlap, sheetMaxHeight } from '@/lib/keyboardLayout';
 
 export interface ScannedReceiptData {
   amount: number;
@@ -36,6 +40,9 @@ export default function ReceiptReviewModal({
   const [merchant, setMerchant] = useState('');
   const [category, setCategory] = useState('Lainnya');
   const [date, setDate] = useState('');
+  const keyboard = useKeyboardFrame();
+  const insets = useSafeAreaInsets();
+  const [overlayHeight, setOverlayHeight] = useState(0);
 
   useEffect(() => {
     if (data) {
@@ -47,6 +54,22 @@ export default function ReceiptReviewModal({
   }, [data]);
 
   if (!visible || !data) return null;
+
+  // RN Modal windows are edge-to-edge on Android: rest the card on the keyboard's top edge.
+  const lift = keyboard.visible && overlayHeight > 0 ? keyboardOverlap(overlayHeight, keyboard.screenY) : 0;
+  const cardMaxHeight =
+    overlayHeight > 0
+      ? sheetMaxHeight({
+          requested: overlayHeight * 0.85,
+          containerHeight: overlayHeight,
+          keyboardTop: lift > 0 ? keyboard.screenY : Number.POSITIVE_INFINITY,
+          topInset: insets.top,
+        })
+      : undefined;
+  const handleOverlayLayout = (event: LayoutChangeEvent) => {
+    const { height } = event.nativeEvent.layout;
+    if (height > 0 && Math.abs(height - overlayHeight) > 1) setOverlayHeight(height);
+  };
 
   const handleSave = () => {
     const num = parseFloat(amountStr.replace(/[^0-9]/g, '')) || 0;
@@ -63,8 +86,14 @@ export default function ReceiptReviewModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.card}>
+      <View style={styles.overlay} onLayout={handleOverlayLayout}>
+        <View
+          style={[
+            styles.card,
+            { marginBottom: lift, paddingBottom: lift > 0 ? 16 : 20 + insets.bottom },
+            cardMaxHeight !== undefined && { maxHeight: cardMaxHeight },
+          ]}
+        >
           <View style={styles.header}>
             <View style={styles.headerTitleWrap}>
               <Ionicons name="receipt-outline" size={20} color={Colors.primary} />
@@ -75,7 +104,7 @@ export default function ReceiptReviewModal({
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.body}>
+          <KeyboardAwareScrollView style={styles.body}>
             <Text style={styles.helperText}>
               Periksa dan koreksi data struk sebelum disimpan ke dompet bersama.
             </Text>
@@ -112,7 +141,7 @@ export default function ReceiptReviewModal({
               onChangeText={setDate}
               placeholder="YYYY-MM-DD"
             />
-          </ScrollView>
+          </KeyboardAwareScrollView>
 
           <View style={styles.actions}>
             <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>

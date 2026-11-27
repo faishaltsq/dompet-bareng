@@ -6,16 +6,19 @@ import {
   TouchableOpacity,
   Animated,
   PanResponder,
-  Dimensions,
   StyleProp,
   ViewStyle,
-  Platform,
   Keyboard,
   BackHandler,
+  useWindowDimensions,
+  type LayoutChangeEvent,
 } from 'react-native';
+import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Shadows, Radius } from '@/constants/theme';
-
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+import KeyboardAwareScrollView from '@/components/KeyboardAwareScrollView';
+import { useKeyboardFrame } from '@/hooks/useKeyboardFrame';
+import { keyboardOverlap, sheetMaxHeight } from '@/lib/keyboardLayout';
 
 interface SwipeableModalProps {
   visible: boolean;
@@ -25,45 +28,87 @@ interface SwipeableModalProps {
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
   showHandle?: boolean;
+  /**
+   * Wrap the content in a keyboard-aware ScrollView. Use it for forms that do not bring
+   * their own vertical ScrollView, so every field and button stays reachable above the
+   * keyboard on small screens.
+   */
+  scrollable?: boolean;
 }
+
+const CONTENT_BOTTOM_PADDING = 24;
 
 export default function SwipeableModal({
   visible,
   onClose,
   children,
-  maxHeight = SCREEN_HEIGHT * 0.85,
+  maxHeight,
   style,
   contentStyle,
   showHandle = true,
+  scrollable = false,
 }: SwipeableModalProps) {
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardFrame();
   const [internalVisible, setInternalVisible] = useState(visible);
-  const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
-  const [kbHeight, setKbHeight] = useState(0);
+  const [overlayHeight, setOverlayHeight] = useState(windowHeight);
+  const translateY = useRef(new Animated.Value(windowHeight)).current;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Android (edge-to-edge, also inside RN Modal windows) never resizes for the IME, so the
+  // sheet is lifted by exactly the part of the screen the keyboard covers. The keyboard's
+  // top edge is used instead of its height because Android reports the height without the
+  // navigation bar.
+  const lift = keyboard.visible ? keyboardOverlap(overlayHeight, keyboard.screenY) : 0;
+  const liftValue = useSharedValue(0);
+  useEffect(() => {
+    liftValue.value = withTiming(lift, { duration: lift > 0 ? 220 : 160 });
+  }, [lift, liftValue]);
+  const liftStyle = useAnimatedStyle(() => ({ marginBottom: liftValue.value }));
+
+  const sheetMax = sheetMaxHeight({
+    requested: maxHeight ?? windowHeight * 0.85,
+    containerHeight: overlayHeight,
+    keyboardTop: lift > 0 ? keyboard.screenY : Number.POSITIVE_INFINITY,
+    topInset: insets.top,
+  });
+  // Keep the last row clear of the gesture/3-button navigation bar; once the sheet rests on
+  // the keyboard that bar is hidden behind the IME anyway.
+  const bottomPadding = CONTENT_BOTTOM_PADDING + (lift > 0 ? 0 : insets.bottom);
+
+  const closeSheet = () => {
+    Keyboard.dismiss();
+    Animated.timing(translateY, {
+      toValue: overlayHeight,
+      duration: 180,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      // An interrupted close (sheet reopened mid-animation) must not unmount it.
+      if (!finished) return;
+      setInternalVisible(false);
+      onCloseRef.current();
+    });
+  };
+  const closeRef = useRef(closeSheet);
+  closeRef.current = closeSheet;
 
   // Android hardware back button handler
   useEffect(() => {
     if (!internalVisible) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      handleClose();
+      closeRef.current();
       return true; // prevent exit app
     });
     return () => sub.remove();
   }, [internalVisible]);
-  useEffect(() => {
-    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const onShow = (e: any) => setKbHeight(e.endCoordinates?.height || 0);
-    const onHide = () => setKbHeight(0);
-    const s1 = Keyboard.addListener(showEvt, onShow);
-    const s2 = Keyboard.addListener(hideEvt, onHide);
-    return () => { s1.remove(); s2.remove(); };
-  }, []);
 
   // Buka animasi slide up saat visible = true
   useEffect(() => {
     if (visible) {
       setInternalVisible(true);
-      translateY.setValue(SCREEN_HEIGHT);
+      translateY.setValue(windowHeight);
       Animated.spring(translateY, {
         toValue: 0,
         friction: 8,
@@ -72,25 +117,17 @@ export default function SwipeableModal({
       }).start();
     } else {
       Animated.timing(translateY, {
-        toValue: SCREEN_HEIGHT,
+        toValue: windowHeight,
         duration: 180,
         useNativeDriver: true,
-      }).start(() => {
-        setInternalVisible(false);
+      }).start(({ finished }) => {
+        // setValue() on reopen stops this animation and fires the callback with
+        // finished=false; hiding then would swallow the reopen.
+        if (finished) setInternalVisible(false);
       });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
-
-  const handleClose = () => {
-    Animated.timing(translateY, {
-      toValue: SCREEN_HEIGHT,
-      duration: 180,
-      useNativeDriver: true,
-    }).start(() => {
-      setInternalVisible(false);
-      onClose();
-    });
-  };
 
   // PanResponder untuk swipe down to close
   const panResponder = useRef(
@@ -108,7 +145,7 @@ export default function SwipeableModal({
       onPanResponderRelease: (_, gesture) => {
         // Jika ditarik > 70px atau di-flick ke bawah dengan kecepatan > 0.4
         if (gesture.dy > 70 || gesture.vy > 0.4) {
-          handleClose();
+          closeRef.current();
         } else {
           Animated.spring(translateY, {
             toValue: 0,
@@ -121,54 +158,71 @@ export default function SwipeableModal({
     })
   ).current;
 
+  const handleOverlayLayout = (event: LayoutChangeEvent) => {
+    const { height } = event.nativeEvent.layout;
+    if (height > 0 && Math.abs(height - overlayHeight) > 1) setOverlayHeight(height);
+  };
+
   if (!internalVisible) return null;
+
+  const contentStyles = [s.content, { paddingBottom: bottomPadding }, contentStyle];
 
   return (
     <Modal
       visible={internalVisible}
       transparent
       animationType="none"
-      onRequestClose={handleClose}
+      onRequestClose={() => closeRef.current()}
     >
-      <View style={s.overlay} pointerEvents="box-none">
+      <View style={s.overlay} onLayout={handleOverlayLayout}>
         {/* Transparent backdrop */}
         <TouchableOpacity
           style={s.backdrop}
           activeOpacity={1}
-          onPress={handleClose}
+          onPress={() => closeRef.current()}
+          accessibilityRole="button"
+          accessibilityLabel="Tutup panel"
         />
 
-        {/* Animated Sheet — terangkat otomatis saat keyboard muncul */}
-        <Animated.View
-          style={[
-            s.sheet,
-            {
-              maxHeight: kbHeight > 0
-                ? Math.min(maxHeight, SCREEN_HEIGHT - kbHeight - 40)
-                : maxHeight,
-              paddingBottom: kbHeight > 0 ? kbHeight + 16 : 0,
-              transform: [{ translateY }],
-            },
-            style,
-          ]}
-        >
-          {/* Drag Handle & Gesture Area */}
-          <View
-            {...panResponder.panHandlers}
-            style={s.dragZone}
-            accessible={true}
-            accessibilityRole="adjustable"
-            accessibilityLabel="Geser untuk menutup"
-            accessibilityHint="Geser ke bawah untuk menutup panel"
+        {/* Lift wrapper: rests the sheet on top of the keyboard */}
+        <Reanimated.View style={liftStyle}>
+          <Animated.View
+            style={[
+              s.sheet,
+              {
+                maxHeight: sheetMax,
+                transform: [{ translateY }],
+              },
+              style,
+            ]}
           >
-            {showHandle && <View style={s.handle} />}
-          </View>
+            {/* Drag Handle & Gesture Area */}
+            <View
+              {...panResponder.panHandlers}
+              style={s.dragZone}
+              accessible={true}
+              accessibilityRole="adjustable"
+              accessibilityLabel="Geser untuk menutup"
+              accessibilityHint="Geser ke bawah untuk menutup panel"
+            >
+              {showHandle && <View style={s.handle} />}
+            </View>
 
-          {/* Sheet Content */}
-          <View style={[s.content, contentStyle]}>
-            {children}
-          </View>
-        </Animated.View>
+            {/* Sheet Content */}
+            {scrollable ? (
+              <KeyboardAwareScrollView
+                style={s.scroll}
+                contentContainerStyle={contentStyles}
+                showsVerticalScrollIndicator={false}
+                bounces={false}
+              >
+                {children}
+              </KeyboardAwareScrollView>
+            ) : (
+              <View style={[s.contentShrink, contentStyles]}>{children}</View>
+            )}
+          </Animated.View>
+        </Reanimated.View>
       </View>
     </Modal>
   );
@@ -208,8 +262,17 @@ const s = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: Colors.borderDark,
   },
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
   content: {
     paddingHorizontal: 20,
-    paddingBottom: 24,
+    paddingBottom: CONTENT_BOTTOM_PADDING,
+  },
+  // Lets inner ScrollViews shrink when the keyboard leaves less room. Never applied to a
+  // ScrollView content container: on web that container would shrink and squash inputs.
+  contentShrink: {
+    flexShrink: 1,
   },
 });

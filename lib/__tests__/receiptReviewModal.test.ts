@@ -10,7 +10,17 @@ vi.mock('react-native', () => ({
   TextInput: 'TextInput',
   TouchableOpacity: 'TouchableOpacity',
   ScrollView: 'ScrollView',
-  StyleSheet: { create: (s: unknown) => s },
+  StyleSheet: { create: (s: unknown) => s, flatten: (s: unknown) => s ?? {} },
+  Platform: { OS: 'android' },
+  Keyboard: {
+    isVisible: () => false,
+    metrics: () => undefined,
+    addListener: () => ({ remove: () => {} }),
+  },
+}));
+
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 24, bottom: 16, left: 0, right: 0 }),
 }));
 
 vi.mock('@expo/vector-icons', () => ({

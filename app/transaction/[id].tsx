@@ -32,6 +32,7 @@ import {
 } from '@/lib/utils';
 import { Colors, Shadows, Radius } from '@/constants/theme';
 import SwipeableModal from '@/components/SwipeableModal';
+import KeyboardAwareScrollView from '@/components/KeyboardAwareScrollView';
 import { resolveReceiptUrl, type ReceiptRecord } from '@/lib/receipts';
 
 export default function TransactionDetailScreen() {
@@ -418,7 +419,7 @@ export default function TransactionDetailScreen() {
         <Text style={s.modalTitle}>{t('editTransaction')}</Text>
         <Text style={s.modalSubtitle}>{t('editTransactionSubtitle')}</Text>
 
-        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
+        <KeyboardAwareScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
           {/* Nominal */}
           <Text style={s.inputLabel}>{t('labelAmountRp')}</Text>
           <View style={s.amountInputRow}>
@@ -530,7 +531,7 @@ export default function TransactionDetailScreen() {
             placeholderTextColor={Colors.textMuted}
             maxLength={100}
           />
-        </ScrollView>
+        </KeyboardAwareScrollView>
 
         {/* Action Button */}
         <TouchableOpacity

@@ -9,7 +9,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  KeyboardAvoidingView,
   Platform,
   Vibration,
 } from 'react-native';
@@ -34,6 +33,7 @@ import { uploadPrivateReceipt } from '@/lib/receipts';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, formatCurrencyInput, parseCurrencyInput } from '@/lib/utils';
 import { Colors, Shadows, Radius } from '@/constants/theme';
 import ReceiptReviewModal from '@/components/ReceiptReviewModal';
+import KeyboardAwareScrollView from '@/components/KeyboardAwareScrollView';
 
 const showAlert = (
   title: string,
@@ -347,16 +347,12 @@ export default function AddTransactionModal() {
       </View>
 
       {/*
-        KeyboardAvoidingView membungkus seluruh content area.
-        behavior="padding" mendorong seluruh konten ke atas
-        saat keyboard muncul — tidak perlu ScrollView.dismiss trick.
+        Android edge-to-edge tidak me-resize window saat keyboard muncul, jadi
+        KeyboardAwareScrollView mengukur posisi field vs tepi atas keyboard dan
+        menggulir field yang sedang fokus tepat di atas keyboard.
       */}
-      <KeyboardAvoidingView
-        style={s.kav}
-        behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'android' ? 0 : 0}
-      >
-        <ScrollView
+      <View style={s.kav}>
+        <KeyboardAwareScrollView
           ref={scrollRef}
           contentContainerStyle={s.content}
           keyboardShouldPersistTaps="handled"
@@ -521,10 +517,6 @@ export default function AddTransactionModal() {
               value={description}
               onChangeText={setDescription}
               multiline
-              // Scroll ke bawah saat input difokus agar tidak tertutup keyboard
-              onFocus={() => {
-                setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300);
-              }}
             />
 
             {/* Preview struk jika sudah dipilih */}
@@ -569,8 +561,8 @@ export default function AddTransactionModal() {
               )}
             </TouchableOpacity>
           </Animated.View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
+      </View>
       <ReceiptReviewModal
         visible={showReviewModal && !!scanResult}
         data={

@@ -506,6 +506,7 @@ export default function SettingsScreen() {
       <SwipeableModal
         visible={editProfileModalVisible}
         onClose={() => setEditProfileModalVisible(false)}
+        scrollable
       >
         <Text style={s.sheetTitle}>{t('editProfileTitle')}</Text>
         <Text style={s.sheetSubtitle}>{t('editProfileSubtitle')}</Text>
@@ -593,6 +594,7 @@ export default function SettingsScreen() {
       <SwipeableModal
         visible={editWsModalVisible}
         onClose={() => setEditWsModalVisible(false)}
+        scrollable
       >
         <Text style={s.sheetTitle}>{t('renameWalletTitle')}</Text>
 
@@ -638,6 +640,7 @@ export default function SettingsScreen() {
       <SwipeableModal
         visible={joinModalVisible}
         onClose={() => setJoinModalVisible(false)}
+        scrollable
       >
         <Text style={s.sheetTitle}>{t('joinWalletTitle')}</Text>
         <Text style={s.sheetSubtitle}>{t('joinWalletSubtitle')}</Text>
@@ -669,6 +672,7 @@ export default function SettingsScreen() {
       <SwipeableModal
         visible={kickModalVisible}
         onClose={() => setKickModalVisible(false)}
+        scrollable
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
           <Ionicons name="alert-circle-outline" size={22} color={Colors.warning} />

@@ -85,7 +85,7 @@ function CreateWorkspaceModal({
   };
 
   return (
-    <SwipeableModal visible={visible} onClose={() => { setName(''); onClose(); }}>
+    <SwipeableModal visible={visible} onClose={() => { setName(''); onClose(); }} scrollable>
       <Text style={s.sheetTitle}>{t('createNewWallet')}</Text>
       <Text style={[s.sheetSubtitle, { marginBottom: 16 }]}>{t('createWalletSubtitle')}</Text>
 
