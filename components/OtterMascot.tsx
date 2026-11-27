@@ -229,8 +229,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: Colors.border,
     ...Shadows.card,
     maxWidth: 220,
   },

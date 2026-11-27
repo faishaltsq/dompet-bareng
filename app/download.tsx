@@ -133,11 +133,11 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#2E7D32',
+    backgroundColor: Colors.income,
     paddingVertical: 14,
     paddingHorizontal: 20,
     borderRadius: Radius.lg,
-    ...Shadows.clayButton,
+    ...Shadows.clayAny,
     marginBottom: 24,
   },
   downloadBtnTitle: {
@@ -146,7 +146,7 @@ const s = StyleSheet.create({
     fontWeight: '800',
   },
   downloadBtnSub: {
-    color: 'rgba(255,255,255,0.8)',
+    color: 'rgba(255,255,255,0.92)',
     fontSize: 11,
     fontWeight: '500',
   },
@@ -158,13 +158,12 @@ const s = StyleSheet.create({
   },
   featureCard: {
     flex: 1,
-    backgroundColor: Colors.card,
+    backgroundColor: Colors.surface,
     borderRadius: Radius.md,
     padding: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
     alignItems: 'center',
     textAlign: 'center',
+    ...Shadows.card,
   },
   featureTitle: {
     fontSize: 13,
@@ -180,12 +179,11 @@ const s = StyleSheet.create({
   },
   instructionCard: {
     width: '100%',
-    backgroundColor: Colors.card,
+    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
     padding: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
     marginBottom: 20,
+    ...Shadows.card,
   },
   instructionHeader: {
     fontSize: 14,

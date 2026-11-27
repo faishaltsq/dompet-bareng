@@ -1,10 +1,10 @@
 import { Tabs } from 'expo-router';
-import { View, ColorValue, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import { View, ColorValue, StyleSheet, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Shadows, Radius } from '@/constants/theme';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Colors } from '@/constants/theme';
 import { useLanguage } from '@/context/LanguageContext';
 import DesktopSidebar from '@/components/DesktopSidebar';
+import ClayTabBar from '@/components/ClayTabBar';
 
 function TabIcon({
   name,
@@ -18,40 +18,23 @@ function TabIcon({
   active: boolean;
 }) {
   return (
-    <View style={[styles.tabIconWrap, active && styles.tabIconActive]}>
-      <Ionicons
-        name={active ? nameFocused : name}
-        size={22}
-        color={active ? Colors.primary : Colors.textMuted}
-      />
+    <View style={styles.tabIconWrap}>
+      <Ionicons name={active ? nameFocused : name} size={21} color={color} />
     </View>
   );
 }
 
 export default function TabLayout() {
-  const insets = useSafeAreaInsets();
   const { t } = useLanguage();
   const { width } = useWindowDimensions();
   const isLargeScreen = width >= 768;
-  const tabBarHeight = 60 + Math.max(insets.bottom, 8);
 
   const tabsContent = (
     <Tabs
+      tabBar={props => (isLargeScreen ? null : <ClayTabBar {...props} />)}
       screenOptions={{
-        tabBarActiveTintColor: Colors.primary,
+        tabBarActiveTintColor: Colors.textOnPrimary,
         tabBarInactiveTintColor: Colors.textMuted,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '700', marginTop: -4 },
-        tabBarStyle: isLargeScreen
-          ? { display: 'none' }
-          : {
-              backgroundColor: '#FFFFFF',
-              borderTopWidth: 1,
-              borderTopColor: Colors.border,
-              height: tabBarHeight,
-              paddingBottom: Math.max(insets.bottom, 8),
-              paddingTop: 6,
-              ...Shadows.header,
-            },
         headerShown: false,
       }}
     >
@@ -112,14 +95,8 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   tabIconWrap: {
-    width: 38,
-    height: 34,
-    borderRadius: Radius.sm,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  tabIconActive: {
-    backgroundColor: Colors.primarySoft,
-    borderRadius: 12,
   },
 });

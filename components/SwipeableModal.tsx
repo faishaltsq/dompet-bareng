@@ -236,18 +236,14 @@ const s = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    backgroundColor: 'rgba(63, 29, 18, 0.32)',
   },
   sheet: {
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    borderTopWidth: 2,
-    borderLeftWidth: 1.5,
-    borderRightWidth: 1.5,
-    borderColor: Colors.border,
+    backgroundColor: Colors.background,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    // Clay sheet: boxShadow only (an extra `elevation` would draw a second shadow on Android).
     ...Shadows.clayFloat,
-    elevation: 24, // Strong elevation on Android agar kontras tanpa backdrop gelap
   },
   dragZone: {
     width: '100%',
@@ -257,7 +253,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   handle: {
-    width: 44,
+    width: 46,
     height: 6,
     borderRadius: 3,
     backgroundColor: Colors.borderDark,

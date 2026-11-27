@@ -114,7 +114,7 @@ export default function InviteShareModal({
           <Ionicons
             name={copied ? 'checkmark-circle' : 'copy-outline'}
             size={18}
-            color={copied ? '#fff' : Colors.primary}
+            color={Colors.textOnPrimary}
           />
           <Text style={[s.copyBtnText, copied && s.copyBtnTextDone]}>
             {copied ? t('linkCopied') : t('copyLink')}
@@ -142,8 +142,8 @@ export default function InviteShareModal({
         </TouchableOpacity>
 
         <TouchableOpacity style={s.shareItem} onPress={openEmail} activeOpacity={0.7}>
-          <View style={[s.shareIcon, { backgroundColor: '#FFF3E0' }]}>
-            <Ionicons name="mail-outline" size={22} color="#E5832A" />
+          <View style={[s.shareIcon, { backgroundColor: Colors.warningSoft }]}>
+            <Ionicons name="mail-outline" size={22} color={Colors.warningText} />
           </View>
           <Text style={s.shareLabel}>{t('shareViaEmail')}</Text>
         </TouchableOpacity>
@@ -200,12 +200,11 @@ const s = StyleSheet.create({
   },
   linkBox: {
     flex: 1,
-    backgroundColor: Colors.cardAlt,
-    borderRadius: Radius.sm,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    backgroundColor: Colors.surfaceInset,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    ...Shadows.inset,
   },
   linkText: {
     fontSize: 13,
@@ -216,24 +215,23 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: Colors.primarySoft,
-    borderRadius: Radius.sm,
-    borderWidth: 1.5,
-    borderColor: Colors.primary + '30',
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    backgroundColor: Colors.primary,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    ...Shadows.clayButton,
   },
   copyBtnDone: {
     backgroundColor: Colors.income,
-    borderColor: Colors.income,
+    ...Shadows.clayAny,
   },
   copyBtnText: {
     fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primary,
+    fontWeight: '800',
+    color: Colors.textOnPrimary,
   },
   copyBtnTextDone: {
-    color: '#fff',
+    color: Colors.textOnPrimary,
   },
   shareGrid: {
     flexDirection: 'row',

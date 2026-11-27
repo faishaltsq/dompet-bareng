@@ -49,14 +49,14 @@ export const CATEGORY_META: Record<
 > = {
   'Makan & Minum': { icon: 'restaurant-outline', emoji: '🍜', bg: Colors.expenseSoft, color: Colors.expense },
   'Transportasi':  { icon: 'car-outline', emoji: '🚗', bg: Colors.accentBlueSoft, color: Colors.accentBlue },
-  'Belanja':       { icon: 'cart-outline', emoji: '🛒', bg: Colors.savingsSoft, color: Colors.savings },
-  'Tagihan':       { icon: 'receipt-outline', emoji: '📄', bg: '#FFF3E0', color: '#E65100' },
+  'Belanja':       { icon: 'cart-outline', emoji: '🛒', bg: Colors.savingsSoft, color: Colors.savingsText },
+  'Tagihan':       { icon: 'receipt-outline', emoji: '📄', bg: Colors.warningSoft, color: Colors.warningText },
   'Hiburan':       { icon: 'game-controller-outline', emoji: '🎮', bg: Colors.accentPurpleSoft, color: Colors.accentPurple },
   'Kesehatan':     { icon: 'medkit-outline', emoji: '💊', bg: Colors.accentTealSoft, color: Colors.accentTeal },
   'Pendidikan':    { icon: 'school-outline', emoji: '📚', bg: Colors.accentBlueSoft, color: Colors.accentBlue },
   'Gaji':          { icon: 'cash-outline', emoji: '💰', bg: Colors.incomeSoft, color: Colors.income },
   'Transfer':      { icon: 'swap-horizontal-outline', emoji: '🔄', bg: Colors.accentTealSoft, color: Colors.accentTeal },
-  'Bonus':         { icon: 'gift-outline', emoji: '🎁', bg: Colors.savingsSoft, color: Colors.savings },
+  'Bonus':         { icon: 'gift-outline', emoji: '🎁', bg: Colors.savingsSoft, color: Colors.savingsText },
   'Investasi':     { icon: 'trending-up-outline', emoji: '📈', bg: Colors.primarySoft, color: Colors.primaryDark },
   'Lainnya':       { icon: 'ellipsis-horizontal-circle-outline', emoji: '📌', bg: Colors.cardAlt, color: Colors.textMuted },
 };

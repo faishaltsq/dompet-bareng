@@ -84,12 +84,10 @@ export default function FinancialHeroCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 18,
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
     ...Shadows.card,
   },
   topRow: {
@@ -101,7 +99,7 @@ const styles = StyleSheet.create({
   walletPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8F5F0',
+    backgroundColor: Colors.surfaceInset,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radius.full,
@@ -113,10 +111,10 @@ const styles = StyleSheet.create({
     color: Colors.textDark,
   },
   roleBadge: {
-    backgroundColor: '#ECE4DB',
-    paddingHorizontal: 5,
+    backgroundColor: Colors.primarySoft,
+    paddingHorizontal: 6,
     paddingVertical: 1,
-    borderRadius: 4,
+    borderRadius: Radius.full,
   },
   roleText: {
     fontSize: 10,
@@ -173,7 +171,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: Colors.expenseSoft,
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: Radius.md,

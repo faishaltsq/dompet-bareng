@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, TextInput, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Radius, Shadows } from '@/constants/theme';
 
 export interface TransactionSearchBarProps {
   searchQuery: string;
@@ -64,10 +64,11 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F4EFEA',
-    borderRadius: Radius.md,
-    paddingHorizontal: 12,
-    height: 42,
+    backgroundColor: Colors.surfaceInset,
+    borderRadius: Radius.full,
+    paddingHorizontal: 14,
+    height: 46,
+    ...Shadows.inset,
   },
   searchIcon: {
     marginRight: 8,
@@ -88,12 +89,14 @@ const styles = StyleSheet.create({
   },
   chip: {
     paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: Radius.full,
-    backgroundColor: '#F4EFEA',
+    backgroundColor: Colors.surface,
+    ...Shadows.cardSm,
   },
   chipActive: {
     backgroundColor: Colors.primary,
+    ...Shadows.clayButton,
   },
   chipText: {
     fontSize: 12,
@@ -101,7 +104,7 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   chipTextActive: {
-    color: '#FFFFFF',
+    color: Colors.textOnPrimary,
     fontWeight: '800',
   },
 });

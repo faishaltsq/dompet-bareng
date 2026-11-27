@@ -79,14 +79,14 @@ export default function OfflineBanner() {
 
 const s = StyleSheet.create({
   banner: {
-    backgroundColor: '#EF4444',
+    backgroundColor: Colors.expense,
     paddingVertical: 6,
     paddingHorizontal: 16,
     alignItems: 'center',
   },
   text: {
-    color: '#fff',
+    color: Colors.textOnPrimary,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
   },
 });

@@ -12,6 +12,7 @@ export default function Root({ children }: { children: ReactNode }) {
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+        <meta name="theme-color" content="#FCEEE0" />
         <title>Dompet Bareng</title>
 
         {/*
@@ -20,7 +21,7 @@ export default function Root({ children }: { children: ReactNode }) {
         */}
         <ScrollViewStyleReset />
 
-        {/* Using raw CSS styles as an escape-hatch to ensure the background color never flickers in dark-mode. */}
+        {/* Raw CSS escape-hatch so the page never flashes white/black before the clay (cream) UI paints. */}
         <style dangerouslySetInnerHTML={{ __html: responsiveBackground }} />
       </head>
       <body>{children}</body>
@@ -34,7 +35,7 @@ html, body {
   height: 100%;
   margin: 0;
   padding: 0;
-  background-color: #fff;
+  background-color: #FCEEE0;
   -webkit-text-size-adjust: 100%;
   touch-action: manipulation;
 }
@@ -49,8 +50,8 @@ html, body {
 input, textarea, select {
   font-size: 16px !important;
 }
-@media (prefers-color-scheme: dark) {
-  html, body {
-    background-color: #000;
-  }
+/* Clay focus ring: soft otter-fur halo instead of the browser's black outline. */
+input:focus-visible, textarea:focus-visible {
+  outline: 2px solid #E2A06B;
+  outline-offset: 2px;
 }`;

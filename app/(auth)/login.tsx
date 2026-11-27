@@ -128,7 +128,7 @@ export default function LoginScreen() {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.primaryDark },
+  root: { flex: 1, backgroundColor: Colors.primary },
 
   hero: {
     flex: 1,
@@ -140,28 +140,24 @@ const s = StyleSheet.create({
   mascotWrap: {
     width: 180,
     height: 180,
-    borderRadius: Radius.xl,
+    borderRadius: 56,
     backgroundColor: Colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    ...Shadows.clayFloat,
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.25)',
+    ...Shadows.hero,
   },
   mascotImg: { width: 156, height: 156 },
   title: { fontSize: 32, fontWeight: '900', color: '#fff', letterSpacing: -0.5 },
-  subtitle: { fontSize: 16, color: 'rgba(255,255,255,0.75)', textAlign: 'center', lineHeight: 24 },
+  subtitle: { fontSize: 16, color: 'rgba(255,255,255,0.92)', textAlign: 'center', lineHeight: 24, fontWeight: '600' },
 
   content: {
     backgroundColor: Colors.background,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+    borderTopLeftRadius: 36,
+    borderTopRightRadius: 36,
     paddingHorizontal: 28,
     paddingTop: 36,
     paddingBottom: 48,
     gap: 16,
-    borderTopWidth: 1,
-    borderColor: Colors.border,
     ...Shadows.clayFloat,
   },
 
@@ -170,30 +166,27 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
-    backgroundColor: Colors.card,
-    borderWidth: 2,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
-    paddingVertical: 16,
-    ...Shadows.clayButton,
+    backgroundColor: Colors.surface,
+    borderRadius: 22,
+    paddingVertical: 17,
+    ...Shadows.card,
   },
   googleIcon: { fontSize: 22, fontWeight: '800', color: '#4285F4' },
-  googleText: { fontSize: 16, fontWeight: '700', color: Colors.textDark },
+  googleText: { fontSize: 16, fontWeight: '800', color: Colors.textDark },
 
   downloadApkBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: Colors.incomeSoft,
-    borderWidth: 1.5,
-    borderColor: Colors.income + '40',
-    borderRadius: Radius.md,
-    paddingVertical: 14,
+    borderRadius: 22,
+    paddingVertical: 15,
     marginTop: 4,
+    ...Shadows.cardSm,
   },
   downloadApkText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '800',
     color: Colors.income,
   },
 

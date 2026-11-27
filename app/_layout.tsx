@@ -1,11 +1,11 @@
 import { useFonts } from 'expo-font';
 import { Platform } from 'react-native';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, useSegments, useRootNavigationState } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider, useRouter, useSegments, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from '@/lib/splash';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { Colors } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { WorkspaceProvider } from '@/context/WorkspaceContext';
 import { NotificationProvider } from '@/context/NotificationContext';
@@ -24,6 +24,21 @@ export {
 
 export const unstable_settings = {
   initialRouteName: '(tabs)',
+};
+
+// The app ships one light clay palette; navigation chrome (stack headers, scene
+// backgrounds behind transitions and the floating tab dock) uses the same cream canvas.
+const ClayNavigationTheme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    primary: Colors.primary,
+    background: Colors.background,
+    card: Colors.background,
+    text: Colors.textDark,
+    border: Colors.border,
+    notification: Colors.expense,
+  },
 };
 
 if (Platform.OS !== 'web') {
@@ -92,7 +107,6 @@ export default function RootLayout() {
 }
 
 function RootLayoutNav() {
-  const colorScheme = useColorScheme();
   const { session, user, loading } = useAuth();
   const navigation = useRootNavigationState();
   const ready = Boolean(navigation?.key);
@@ -135,7 +149,7 @@ function RootLayoutNav() {
   }, [session, loading, ready, registered, segments]);
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={ClayNavigationTheme}>
       <OfflineBanner />
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

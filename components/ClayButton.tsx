@@ -18,7 +18,7 @@ import Animated, {
   useReducedMotion,
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Radius, Motion } from '@/constants/theme';
+import { Colors, Radius, Motion, Shadows } from '@/constants/theme';
 
 export type ClayButtonVariant = 'primary' | 'secondary' | 'accent' | 'danger';
 export type ClayButtonSize = 'sm' | 'md' | 'lg';
@@ -107,13 +107,7 @@ export default function ClayButton({
   const isAccent = variant === 'accent';
   const isDanger = variant === 'danger';
 
-  const iconColor = isPrimary
-    ? '#FFFFFF'
-    : isSecondary
-    ? Colors.primaryDark
-    : isDanger
-    ? '#FFFFFF'
-    : '#FFFFFF';
+  const iconColor = isSecondary ? Colors.primary : Colors.textOnPrimary;
 
   const iconSizes: Record<ClayButtonSize, number> = {
     sm: 13,
@@ -230,81 +224,33 @@ const styles = StyleSheet.create({
   },
 
   /* --- VARIANTS (CLAYMORPHISM) --- */
-  // 1. Primary: Rich warm caramel clay with top bevel highlight + bottom shadow rim
+  // 1. Primary: karamel clay (outer drop + inner bottom rim + inner top glow)
   primary: {
-    backgroundColor: Colors.primaryDark,
-    borderTopWidth: 1.5,
-    borderTopColor: 'rgba(255, 255, 255, 0.38)',
-    borderLeftWidth: 1.5,
-    borderLeftColor: 'rgba(255, 255, 255, 0.22)',
-    borderRightWidth: 1.5,
-    borderRightColor: 'rgba(46, 24, 14, 0.28)',
-    borderBottomWidth: 2.5,
-    borderBottomColor: 'rgba(35, 18, 10, 0.45)',
-    shadowColor: '#5C2A12',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.26,
-    shadowRadius: 10,
-    elevation: 6,
+    backgroundColor: Colors.primary,
+    ...Shadows.clayButton,
   },
 
-  // 2. Secondary: Warm porcelain cream clay with dual soft bevel
+  // 2. Secondary: raised cream clay
   secondary: {
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1.5,
-    borderTopColor: '#FFFFFF',
-    borderLeftWidth: 1.5,
-    borderLeftColor: '#FFFFFF',
-    borderRightWidth: 1.5,
-    borderRightColor: '#E6D7C8',
-    borderBottomWidth: 2.5,
-    borderBottomColor: '#D3BFAB',
-    shadowColor: '#6B3A17',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 3,
+    backgroundColor: Colors.surface,
+    ...Shadows.cardSm,
   },
 
-  // 3. Accent: Warm blue or teal clay
+  // 3. Accent: blue clay
   accent: {
     backgroundColor: Colors.accentBlue,
-    borderTopWidth: 1.5,
-    borderTopColor: 'rgba(255, 255, 255, 0.4)',
-    borderLeftWidth: 1.5,
-    borderLeftColor: 'rgba(255, 255, 255, 0.25)',
-    borderRightWidth: 1.5,
-    borderRightColor: 'rgba(0, 0, 0, 0.18)',
-    borderBottomWidth: 2.5,
-    borderBottomColor: 'rgba(0, 0, 0, 0.32)',
-    shadowColor: '#2B4C6F',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.24,
-    shadowRadius: 10,
-    elevation: 5,
+    ...Shadows.clayAny,
   },
 
   // 4. Danger: Coral clay
   danger: {
     backgroundColor: Colors.expense,
-    borderTopWidth: 1.5,
-    borderTopColor: 'rgba(255, 255, 255, 0.4)',
-    borderLeftWidth: 1.5,
-    borderLeftColor: 'rgba(255, 255, 255, 0.2)',
-    borderRightWidth: 1.5,
-    borderRightColor: 'rgba(0, 0, 0, 0.2)',
-    borderBottomWidth: 2.5,
-    borderBottomColor: 'rgba(0, 0, 0, 0.35)',
-    shadowColor: '#8C2B22',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.24,
-    shadowRadius: 10,
-    elevation: 5,
+    ...Shadows.clayDanger,
   },
 
   /* --- TYPOGRAPHY --- */
   textBase: {
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: 0.2,
   },
   textSize_sm: {
@@ -317,15 +263,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   text_primary: {
-    color: '#FFFFFF',
+    color: Colors.textOnPrimary,
   },
   text_secondary: {
-    color: Colors.primaryDark,
+    color: Colors.primary,
   },
   text_accent: {
-    color: '#FFFFFF',
+    color: Colors.textOnPrimary,
   },
   text_danger: {
-    color: '#FFFFFF',
+    color: Colors.textOnPrimary,
   },
 });

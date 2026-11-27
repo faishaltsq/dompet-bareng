@@ -160,16 +160,16 @@ export default function ReceiptReviewModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(63, 29, 18, 0.4)',
     justifyContent: 'flex-end',
   },
   card: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+    backgroundColor: Colors.background,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
     padding: 20,
     maxHeight: '85%',
-    ...Shadows.card,
+    ...Shadows.clayFloat,
   },
   header: {
     flexDirection: 'row',
@@ -205,13 +205,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   input: {
-    backgroundColor: '#F8F5F0',
-    borderRadius: Radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    backgroundColor: Colors.surfaceInset,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     fontSize: 14,
     color: Colors.textDark,
     marginBottom: 12,
+    ...Shadows.inset,
   },
   actions: {
     flexDirection: 'row',
@@ -219,10 +220,11 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
-    paddingVertical: 12,
+    paddingVertical: 13,
     borderRadius: Radius.lg,
-    backgroundColor: '#F4EFEA',
+    backgroundColor: Colors.surface,
     alignItems: 'center',
+    ...Shadows.cardSm,
   },
   cancelBtnText: {
     fontSize: 14,
@@ -231,10 +233,11 @@ const styles = StyleSheet.create({
   },
   confirmBtn: {
     flex: 2,
-    paddingVertical: 12,
+    paddingVertical: 13,
     borderRadius: Radius.lg,
     backgroundColor: Colors.primary,
     alignItems: 'center',
+    ...Shadows.clayButton,
   },
   confirmBtnText: {
     fontSize: 14,

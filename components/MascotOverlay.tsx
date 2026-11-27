@@ -657,7 +657,7 @@ export function MascotOverlay() {
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
                     {checkingAi ? (
-                      <ActivityIndicator size="small" color="#E65100" />
+                      <ActivityIndicator size="small" color={Colors.warningText} />
                     ) : (
                       <Text style={s.retryBtnText}>{t('mascotRetryCheck')}</Text>
                     )}
@@ -743,13 +743,12 @@ const s = StyleSheet.create({
   tooltipBubble: {
     position: 'absolute',
     width: 200,
-    backgroundColor: Colors.card,
+    backgroundColor: Colors.surface,
     borderRadius: Radius.md,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    paddingVertical: 9,
     zIndex: 9998,
+    ...Shadows.cardSm,
   },
   tooltipText: {
     fontSize: 12,
@@ -767,17 +766,13 @@ const s = StyleSheet.create({
     flex: 1,
   },
   bottomSheet: {
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+    backgroundColor: Colors.background,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
     maxHeight: SCREEN_HEIGHT * 0.75,
     paddingHorizontal: 18,
     paddingTop: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    elevation: 16,
+    ...Shadows.clayFloat,
   },
   dragHandleArea: {
     width: '100%',
@@ -820,12 +815,13 @@ const s = StyleSheet.create({
     marginTop: 2,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: Colors.background,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: Colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.cardSm,
   },
   closeBtnText: {
     fontSize: 14,
@@ -843,11 +839,11 @@ const s = StyleSheet.create({
   },
 
   speechBubble: {
-    backgroundColor: Colors.card,
+    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
+    borderTopLeftRadius: 8,
     padding: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    ...Shadows.cardSm,
   },
   speechText: {
     fontSize: 14,
@@ -883,11 +879,12 @@ const s = StyleSheet.create({
 
   actionCard: {
     backgroundColor: Colors.primarySoft,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     padding: 14,
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
+    borderWidth: 2,
+    borderColor: Colors.primaryLight,
     gap: 8,
+    ...Shadows.cardSm,
   },
   actionCardHeader: {
     flexDirection: 'row',
@@ -919,15 +916,16 @@ const s = StyleSheet.create({
   },
   actionCardBtn: {
     backgroundColor: Colors.primary,
-    borderRadius: Radius.sm,
-    paddingVertical: 8,
+    borderRadius: 14,
+    paddingVertical: 10,
     alignItems: 'center',
     marginTop: 4,
+    ...Shadows.clayButton,
   },
   actionCardBtnText: {
-    color: '#FFFFFF',
+    color: Colors.textOnPrimary,
     fontWeight: '800',
-    fontSize: 12,
+    fontSize: 12.5,
   },
 
   chipsWrap: {
@@ -945,16 +943,15 @@ const s = StyleSheet.create({
     gap: 8,
   },
   chipBtn: {
-    backgroundColor: Colors.card,
+    backgroundColor: Colors.surface,
     borderRadius: Radius.full,
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    ...Shadows.cardSm,
   },
   chipText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: Colors.textDark,
   },
 
@@ -962,31 +959,30 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderLight,
+    paddingTop: 10,
   },
   inputField: {
     flex: 1,
-    height: 42,
+    height: 46,
     borderRadius: Radius.full,
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    backgroundColor: Colors.surfaceInset,
     paddingHorizontal: 16,
-    fontSize: 13,
+    fontSize: 13.5,
     color: Colors.textDark,
+    ...Shadows.inset,
   },
   sendBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.clayButton,
   },
   sendBtnDisabled: {
-    backgroundColor: Colors.border,
+    backgroundColor: Colors.borderDark,
+    boxShadow: 'none',
   },
   sendBtnText: {
     color: '#FFFFFF',
@@ -1002,14 +998,12 @@ const s = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    backgroundColor: Colors.cardAlt,
-    borderRadius: Radius.sm,
+    backgroundColor: Colors.surfaceInset,
+    borderRadius: Radius.md,
     marginBottom: 4,
   },
   aiBannerOffline: {
-    backgroundColor: '#FFF3E0',
-    borderWidth: 1,
-    borderColor: '#FFCC80',
+    backgroundColor: Colors.warningSoft,
   },
   aiBannerIcon: {
     fontSize: 18,
@@ -1020,12 +1014,12 @@ const s = StyleSheet.create({
     fontWeight: '600',
   },
   aiBannerTextOffline: {
-    color: '#E65100',
-    fontWeight: '700',
+    color: Colors.warningText,
+    fontWeight: '800',
   },
   aiBannerSub: {
     fontSize: 11,
-    color: '#BF360C',
+    color: Colors.warningText,
     marginTop: 1,
   },
   inputFieldDisabled: {
@@ -1033,14 +1027,15 @@ const s = StyleSheet.create({
     opacity: 0.6,
   },
   retryBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: Radius.sm,
-    backgroundColor: '#FFE0B2',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surface,
+    ...Shadows.cardSm,
   },
   retryBtnText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#E65100',
+    fontWeight: '800',
+    color: Colors.warningText,
   },
 });

@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import SwipeableModal from '@/components/SwipeableModal';
-import { Colors } from '@/constants/theme';
+import { Colors, Shadows } from '@/constants/theme';
 import { useLanguage } from '@/context/LanguageContext';
 
 export type DateFilterType = 'month' | 'day' | 'range' | 'all';
@@ -329,7 +329,7 @@ export default function CalendarDropdownModal({
         {/* Calendar Navigation Bar (Google Calendar Month Header) */}
         <View style={s.navRow}>
           <TouchableOpacity onPress={handlePrevMonth} style={s.navArrow} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel={language === 'id' ? 'Bulan sebelumnya' : 'Previous month'}>
-            <Ionicons name="chevron-back" size={20} color="#0F172A" />
+            <Ionicons name="chevron-back" size={20} color={Colors.primaryDark} />
           </TouchableOpacity>
 
           <Text style={s.navMonthText} accessibilityRole="header">
@@ -337,7 +337,7 @@ export default function CalendarDropdownModal({
           </Text>
 
           <TouchableOpacity onPress={handleNextMonth} style={s.navArrow} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel={language === 'id' ? 'Bulan berikutnya' : 'Next month'}>
-            <Ionicons name="chevron-forward" size={20} color="#0F172A" />
+            <Ionicons name="chevron-forward" size={20} color={Colors.primaryDark} />
           </TouchableOpacity>
         </View>
 
@@ -438,52 +438,58 @@ const s = StyleSheet.create({
     paddingHorizontal: 4,
   },
   headerTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#0F172A',
+    fontSize: 18,
+    fontWeight: '900',
+    color: Colors.textDark,
   },
   presetsRow: {
     flexDirection: 'row',
     gap: 8,
+    paddingTop: 4,
     paddingBottom: 14,
+    paddingHorizontal: 4,
   },
   presetChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
     borderRadius: 20,
-    backgroundColor: Colors.cardAlt,
+    backgroundColor: Colors.surface,
+    ...Shadows.cardSm,
   },
   presetChipActive: {
     backgroundColor: Colors.primary,
+    ...Shadows.clayButton,
   },
   presetChipText: {
     fontSize: 12,
-    fontWeight: '500',
-    color: '#475569',
+    fontWeight: '700',
+    color: Colors.textSecondary,
   },
   presetChipTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
+    color: Colors.textOnPrimary,
+    fontWeight: '800',
   },
   navRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 8,
     paddingHorizontal: 8,
-    backgroundColor: Colors.cardAlt,
-    borderRadius: 12,
+    backgroundColor: Colors.surfaceInset,
+    borderRadius: 18,
     marginBottom: 8,
+    ...Shadows.inset,
   },
   navArrow: {
-    padding: 6,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    padding: 7,
+    borderRadius: 12,
+    backgroundColor: Colors.surface,
+    ...Shadows.cardSm,
   },
   navMonthText: {
     fontSize: 15,
-    fontWeight: '700',
-    color: '#0F172A',
+    fontWeight: '800',
+    color: Colors.textDark,
   },
   daysHeaderRow: {
     flexDirection: 'row',
@@ -508,17 +514,17 @@ const s = StyleSheet.create({
     marginVertical: 2,
   },
   cellInRange: {
-    backgroundColor: '#DCFCE7', // emerald-100
+    backgroundColor: Colors.primarySoft,
   },
   cellRangeStart: {
     borderTopLeftRadius: 18,
     borderBottomLeftRadius: 18,
-    backgroundColor: '#DCFCE7',
+    backgroundColor: Colors.primarySoft,
   },
   cellRangeEnd: {
     borderTopRightRadius: 18,
     borderBottomRightRadius: 18,
-    backgroundColor: '#DCFCE7',
+    backgroundColor: Colors.primarySoft,
   },
   cellInner: {
     width: 32,
@@ -529,6 +535,7 @@ const s = StyleSheet.create({
   },
   cellSelected: {
     backgroundColor: Colors.primary,
+    boxShadow: '0px 4px 8px rgba(140, 62, 28, 0.3), inset 0px -2px 0px rgba(92, 38, 16, 0.25)',
   },
   cellToday: {
     borderWidth: 1.5,
@@ -536,19 +543,19 @@ const s = StyleSheet.create({
   },
   cellNum: {
     fontSize: 13,
-    color: '#0F172A',
-    fontWeight: '500',
+    color: Colors.textDark,
+    fontWeight: '600',
   },
   cellNumDimmed: {
     color: Colors.borderDark,
   },
   cellNumSelected: {
-    color: '#FFFFFF',
-    fontWeight: '700',
+    color: Colors.textOnPrimary,
+    fontWeight: '800',
   },
   cellNumToday: {
     color: Colors.primary,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   dotMarker: {
     width: 4,
@@ -561,7 +568,7 @@ const s = StyleSheet.create({
     marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: Colors.cardAlt,
+    borderTopColor: Colors.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -576,18 +583,19 @@ const s = StyleSheet.create({
   },
   rangePreviewVal: {
     fontSize: 13,
-    fontWeight: '600',
-    color: '#0F172A',
+    fontWeight: '800',
+    color: Colors.textDark,
   },
   applyBtn: {
     backgroundColor: Colors.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 16,
+    ...Shadows.clayButton,
   },
   applyBtnText: {
-    color: '#FFFFFF',
+    color: Colors.textOnPrimary,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '800',
   },
 });

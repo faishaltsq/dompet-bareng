@@ -380,16 +380,17 @@ const s = StyleSheet.create({
   notifCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: Colors.card,
+    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
-    padding: 12,
+    padding: 13,
     gap: 12,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    ...Shadows.cardSm,
   },
   notifCardUnread: {
-    backgroundColor: '#F3FAF7', // subtle primary soft tint
-    borderColor: Colors.primarySoft,
+    backgroundColor: Colors.primarySoft,
+    borderColor: Colors.primaryMuted,
   },
   typeIconBox: {
     width: 38,
@@ -447,10 +448,7 @@ const s = StyleSheet.create({
     backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 20,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
     ...Shadows.header,
-    elevation: 24,
   },
   detailTopRow: {
     flexDirection: 'row',
@@ -525,8 +523,9 @@ const s = StyleSheet.create({
   detailDoneBtn: {
     backgroundColor: Colors.primary,
     borderRadius: Radius.full,
-    paddingVertical: 12,
+    paddingVertical: 13,
     alignItems: 'center',
+    ...Shadows.clayButton,
   },
   detailDoneBtnText: {
     color: '#fff',

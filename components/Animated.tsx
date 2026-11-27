@@ -440,8 +440,6 @@ const styles = StyleSheet.create({
   cardBase: {
     backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
     ...Shadows.card,
   },
   tabIndicatorTrack: {

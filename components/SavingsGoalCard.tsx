@@ -91,8 +91,8 @@ export default function SavingsGoalCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radius.lg,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.xl,
     padding: 16,
     marginBottom: 16,
     ...Shadows.card,
@@ -112,9 +112,10 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: Radius.full,
-    backgroundColor: '#F8F5F0',
+    backgroundColor: Colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.blob,
   },
   headerTitle: {
     fontSize: 15,
@@ -122,7 +123,7 @@ const styles = StyleSheet.create({
     color: Colors.textDark,
   },
   countBadge: {
-    backgroundColor: '#F4EFEA',
+    backgroundColor: Colors.surfaceInset,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: Radius.full,
@@ -143,11 +144,10 @@ const styles = StyleSheet.create({
   },
   goalItem: {
     width: 220,
-    backgroundColor: '#FCFBF9',
+    backgroundColor: Colors.surfaceInset,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
     padding: 12,
+    ...Shadows.inset,
   },
   goalTop: {
     flexDirection: 'row',
@@ -190,7 +190,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: Colors.primary,
     borderRadius: Radius.md,
-    paddingVertical: 6,
+    paddingVertical: 8,
+    ...Shadows.clayButton,
   },
   contributeBtnText: {
     fontSize: 12,

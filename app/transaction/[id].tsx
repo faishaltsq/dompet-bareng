@@ -226,15 +226,15 @@ export default function TransactionDetailScreen() {
 
   return (
     <View style={[s.root, { paddingTop: insets.top }]}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
       {/* Header: Tombol kanan atas kosong agar judul tetap di tengah */}
-      <View style={[s.header, { backgroundColor: isIncome ? Colors.income : Colors.expense }]}>
+      <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn} activeOpacity={0.7}>
-          <Ionicons name="chevron-back" size={24} color="#fff" />
+          <Ionicons name="chevron-back" size={24} color={Colors.primaryDark} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>{t('detailTransactionTitle')}</Text>
-        <View style={{ width: 38 }} />
+        <View style={{ width: 42 }} />
       </View>
 
       <ScrollView
@@ -246,7 +246,7 @@ export default function TransactionDetailScreen() {
           entering={FadeInDown.duration(400)}
           style={[s.heroCard, { backgroundColor: isIncome ? Colors.income : Colors.expense }]}
         >
-          <View style={[s.categoryIconCircle, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+          <View style={[s.categoryIconCircle, { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
             <Ionicons name={meta.icon || 'receipt-outline'} size={34} color="#FFFFFF" />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -449,7 +449,7 @@ export default function TransactionDetailScreen() {
                   key={cat}
                   style={[
                     s.catChip,
-                    isSelected && { backgroundColor: cMeta.bg, borderColor: cMeta.color, borderWidth: 1.5 },
+                    isSelected && { backgroundColor: cMeta.bg, borderColor: cMeta.color },
                   ]}
                   onPress={() => setEditCategory(cat)}
                   activeOpacity={0.7}
@@ -613,29 +613,28 @@ const dr = StyleSheet.create({
     paddingHorizontal: 16,
   },
   iconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: Colors.borderLight,
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    backgroundColor: Colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.blob,
   },
   textWrap: { flex: 1, gap: 2 },
   label: { fontSize: 12, color: Colors.textMuted, fontWeight: '500' },
   value: { fontSize: 15, color: Colors.textDark, fontWeight: '600', lineHeight: 21 },
   subValue: { fontSize: 11, color: Colors.textMuted, marginTop: 2 },
   editedTag: {
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: Radius.xs,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
+    backgroundColor: Colors.savingsSoft,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
   },
   editedTagText: {
     fontSize: 10,
-    fontWeight: '700',
-    color: '#B45309',
+    fontWeight: '800',
+    color: Colors.savingsText,
   },
 });
 
@@ -650,14 +649,15 @@ const s = StyleSheet.create({
     paddingVertical: 14,
   },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: Colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.cardSm,
   },
-  headerTitle: { fontSize: 17, fontWeight: '800', color: '#fff' },
+  headerTitle: { fontSize: 18, fontWeight: '900', color: Colors.textDark },
 
   content: {
     padding: 16,
@@ -667,19 +667,20 @@ const s = StyleSheet.create({
 
   // Hero card
   heroCard: {
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     padding: 24,
     alignItems: 'center',
     gap: 8,
-    ...Shadows.float,
+    ...Shadows.clayAny,
   },
   categoryIconCircle: {
     width: 68,
     height: 68,
-    borderRadius: 34,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
+    ...Shadows.blob,
   },
   heroCategory: {
     fontSize: 15,
@@ -721,8 +722,6 @@ const s = StyleSheet.create({
   detailCard: {
     backgroundColor: Colors.card,
     borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
     overflow: 'hidden',
     ...Shadows.card,
   },
@@ -736,8 +735,6 @@ const s = StyleSheet.create({
   receiptCard: {
     backgroundColor: Colors.card,
     borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
     overflow: 'hidden',
     ...Shadows.card,
   },
@@ -773,11 +770,10 @@ const s = StyleSheet.create({
   },
   receiptRetryBtn: {
     paddingHorizontal: 20,
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderRadius: Radius.full,
     backgroundColor: Colors.primarySoft,
-    borderWidth: 1,
-    borderColor: Colors.primary,
+    ...Shadows.cardSm,
   },
   receiptRetryBtnText: {
     fontSize: 12,
@@ -794,30 +790,28 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.primarySoft,
-    borderRadius: Radius.md,
-    paddingVertical: 13,
-    borderWidth: 1,
-    borderColor: Colors.primary,
+    backgroundColor: Colors.primary,
+    borderRadius: 22,
+    paddingVertical: 15,
+    ...Shadows.clayButton,
   },
   editFullBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.primary,
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: Colors.textOnPrimary,
   },
   deleteFullBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: Colors.expenseSoft,
-    borderRadius: Radius.md,
-    paddingVertical: 13,
-    borderWidth: 1,
-    borderColor: '#FFD7DB',
+    borderRadius: 22,
+    paddingVertical: 15,
+    ...Shadows.cardSm,
   },
   deleteFullBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 14.5,
+    fontWeight: '800',
     color: Colors.expense,
   },
 
@@ -836,10 +830,11 @@ const s = StyleSheet.create({
   },
   backBtnFallback: {
     backgroundColor: Colors.primary,
-    borderRadius: Radius.md,
+    borderRadius: 22,
     paddingHorizontal: 24,
-    paddingVertical: 12,
+    paddingVertical: 13,
     marginTop: 8,
+    ...Shadows.clayButton,
   },
   backBtnFallbackText: {
     color: '#fff',
@@ -876,13 +871,14 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: Radius.full,
-    backgroundColor: Colors.cardAlt,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    ...Shadows.cardSm,
   },
   catChipText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: Colors.textDark,
   },
   quickDateRow: {
@@ -892,13 +888,14 @@ const s = StyleSheet.create({
   },
   quickDateBtn: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: Radius.full,
-    backgroundColor: Colors.primarySoft,
+    backgroundColor: Colors.surface,
+    ...Shadows.cardSm,
   },
   quickDateBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 11.5,
+    fontWeight: '800',
     color: Colors.primary,
   },
   datePickerRow: {
@@ -907,27 +904,25 @@ const s = StyleSheet.create({
     gap: 8,
   },
   dateStepBtn: {
-    width: 40,
-    height: 44,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.cardAlt,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    width: 44,
+    height: 46,
+    borderRadius: 16,
+    backgroundColor: Colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.cardSm,
   },
   dateInput: {
     flex: 1,
-    height: 44,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    height: 46,
+    borderRadius: 16,
     paddingHorizontal: 14,
     fontSize: 14,
     color: Colors.textDark,
-    backgroundColor: Colors.card,
+    backgroundColor: Colors.surfaceInset,
     textAlign: 'center',
     fontWeight: '700',
+    ...Shadows.inset,
   },
   dateHint: {
     fontSize: 11,
@@ -937,13 +932,12 @@ const s = StyleSheet.create({
   amountInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.card,
-    paddingHorizontal: 14,
-    height: 52,
+    borderRadius: 20,
+    backgroundColor: Colors.surfaceInset,
+    paddingHorizontal: 16,
+    height: 56,
     gap: 6,
+    ...Shadows.inset,
   },
   amountPrefix: {
     fontSize: 16,
@@ -965,26 +959,25 @@ const s = StyleSheet.create({
     marginLeft: 2,
   },
   textInput: {
-    height: 44,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: 14,
-    fontSize: 14,
+    height: 48,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    fontSize: 14.5,
     color: Colors.textDark,
-    backgroundColor: Colors.card,
+    backgroundColor: Colors.surfaceInset,
+    ...Shadows.inset,
   },
   modalSaveBtn: {
     backgroundColor: Colors.primary,
-    borderRadius: Radius.md,
-    paddingVertical: 14,
+    borderRadius: 22,
+    paddingVertical: 16,
     alignItems: 'center',
     marginTop: 18,
-    ...Shadows.card,
+    ...Shadows.clayButton,
   },
   modalSaveBtnText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '700',
+    color: Colors.textOnPrimary,
+    fontSize: 15.5,
+    fontWeight: '800',
   },
 });

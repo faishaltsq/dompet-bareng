@@ -420,8 +420,12 @@ export default function HomeScreen() {
     ? Colors.expense
     : heroGaugeValue > 75 ? Colors.warning : Colors.income;
   const heroGaugeBadgeBg = heroGaugeValue > 90
-    ? 'rgba(220,76,64,0.25)'
-    : heroGaugeValue > 75 ? 'rgba(229,138,58,0.25)' : 'rgba(46,139,87,0.25)';
+    ? Colors.expenseSoft
+    : heroGaugeValue > 75 ? Colors.warningSoft : Colors.incomeSoft;
+  // Bright mascot-prop fills stay visible on the karamel hero card.
+  const heroGaugeBarColor = heroGaugeValue > 90
+    ? Colors.expenseBright
+    : heroGaugeValue > 75 ? Colors.savings : Colors.incomeBright;
   const heroGaugeStatus = heroGaugeValue > 90
     ? t('budgetCritical')
     : heroGaugeValue > 75 ? t('budgetWarning') : t('budgetHealthy');
@@ -478,7 +482,7 @@ export default function HomeScreen() {
                 referrerPolicy="no-referrer"
               />
             ) : (
-              <Text style={{ fontSize: 18, fontWeight: '800', color: '#FFFFFF' }}>{userInitial}</Text>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: Colors.textOnPrimary }}>{userInitial}</Text>
             )}
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
@@ -498,7 +502,7 @@ export default function HomeScreen() {
               accessibilityRole="button"
               accessibilityLabel={t('downloadAndroidApp')}
             >
-              <Ionicons name="logo-android" size={15} color="#FFFFFF" style={{ marginRight: 5 }} />
+              <Ionicons name="logo-android" size={15} color={Colors.primary} style={{ marginRight: 5 }} />
               <Text style={s.downloadPillText}>{t('downloadApkBtn')}</Text>
             </TouchableOpacity>
           )}
@@ -513,7 +517,7 @@ export default function HomeScreen() {
             accessibilityRole="button"
             accessibilityLabel={`Notifikasi${unreadCount > 0 ? `, ${unreadCount} belum dibaca` : ''}`}
           >
-            <Ionicons name="notifications-outline" size={20} color="#fff" />
+            <Ionicons name="notifications-outline" size={20} color={Colors.primaryDark} />
             {unreadCount > 0 && (
               <View style={s.notifBadge}>
                 <Text style={s.notifBadgeText}>
@@ -556,19 +560,19 @@ export default function HomeScreen() {
               <View style={s.metricHeader}>
                 <View style={s.metricIconTitle}>
                   <Ionicons name="arrow-up-circle" size={15} color={Colors.income} />
-                  <Text style={s.metricLabel} numberOfLines={1}>{t('income')}</Text>
+                  <Text style={[s.metricLabel, { color: Colors.income }]} numberOfLines={1}>{t('income')}</Text>
                 </View>
               </View>
-              <AnimatedFinanceAmount value={periodSummary.income} style={[s.metricValue, { color: Colors.incomeSoft }]} />
+              <AnimatedFinanceAmount value={periodSummary.income} style={[s.metricValue, { color: Colors.income }]} />
             </View>
             <View style={[s.metricItem, s.metricExpense]}>
               <View style={s.metricHeader}>
                 <View style={s.metricIconTitle}>
                   <Ionicons name="arrow-down-circle" size={15} color={Colors.expense} />
-                  <Text style={s.metricLabel} numberOfLines={1}>{t('expense')}</Text>
+                  <Text style={[s.metricLabel, { color: Colors.expense }]} numberOfLines={1}>{t('expense')}</Text>
                 </View>
               </View>
-              <AnimatedFinanceAmount value={periodSummary.expense} style={[s.metricValue, { color: Colors.expenseSoft }]} />
+              <AnimatedFinanceAmount value={periodSummary.expense} style={[s.metricValue, { color: Colors.expense }]} />
             </View>
           </View>
 
@@ -579,7 +583,7 @@ export default function HomeScreen() {
                 {hasBudget ? `${t('budgetUsed')} (${t('thisMonth')})` : `${t('expenseRatio')} (${activePeriodLabel})`}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={[s.budgetPercent, { color: heroGaugeColor }]}>{heroGaugeValue}%</Text>
+                <Text style={s.budgetPercent}>{heroGaugeValue}%</Text>
                 <View style={[s.budgetBadge, { backgroundColor: heroGaugeBadgeBg }]}>
                   <Text style={[s.budgetBadgeText, { color: heroGaugeColor }]}>
                     {heroGaugeStatus}
@@ -589,9 +593,9 @@ export default function HomeScreen() {
             </View>
             <AnimatedProgressBar
               progress={heroGaugeValue}
-              color={heroGaugeColor}
-              trackColor="rgba(255,255,255,0.15)"
-              height={8}
+              color={heroGaugeBarColor}
+              trackColor="rgba(63,29,18,0.3)"
+              height={10}
             />
             {hasBudget && (
               <Text style={s.budgetFootnote}>
@@ -644,8 +648,8 @@ export default function HomeScreen() {
             style={s.quickActionBtn}
             onPress={handleExportCsv}
           >
-            <View style={[s.quickActionIcon, { backgroundColor: '#F0E7DE' }]}>
-              <Ionicons name="download-outline" size={20} color={Colors.primary} />
+            <View style={[s.quickActionIcon, { backgroundColor: Colors.savingsSoft }]}>
+              <Ionicons name="download-outline" size={20} color={Colors.savingsText} />
             </View>
             <Text style={s.quickActionLabel}>Export CSV</Text>
           </TouchableOpacity>
@@ -1364,7 +1368,7 @@ export default function HomeScreen() {
 
   return (
     <View style={s.root}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
       <FlatList
         data={filteredTransactions}
@@ -1467,12 +1471,11 @@ const s = StyleSheet.create({
 
   // 1. Top Bar
   headerContainer: {
-    backgroundColor: Colors.primaryDark,
+    // Transparent on the cream root so clay shadows of header controls are never painted over.
   },
   finTopBar: {
-    backgroundColor: Colors.primaryDark,
     paddingHorizontal: 20,
-    paddingBottom: 14,
+    paddingBottom: 8,
   },
   greetingRow: {
     flexDirection: 'row',
@@ -1480,29 +1483,29 @@ const s = StyleSheet.create({
     gap: 12,
   },
   notifBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: Colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    ...Shadows.cardSm,
   },
   downloadPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 20,
+    backgroundColor: Colors.surface,
+    paddingVertical: 9,
+    paddingHorizontal: 13,
+    borderRadius: Radius.full,
     marginRight: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    ...Shadows.cardSm,
   },
   downloadPillText: {
-    color: '#FFFFFF',
+    color: Colors.primary,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   notifBadge: {
     position: 'absolute',
@@ -1515,8 +1518,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
+    borderWidth: 2,
+    borderColor: Colors.surface,
   },
   notifBadgeText: {
     color: '#fff',
@@ -1524,30 +1527,31 @@ const s = StyleSheet.create({
     fontWeight: '900',
   },
   userAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.25)',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.4)',
+    borderWidth: 3,
+    borderColor: Colors.surface,
     overflow: 'hidden',
+    ...Shadows.cardSm,
   },
   avatarImg: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
   },
   greetingSub: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.8)',
-    fontWeight: '500',
+    fontSize: 12.5,
+    color: Colors.textSecondary,
+    fontWeight: '600',
   },
   greetingName: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: Colors.textDark,
     marginTop: 1,
   },
 
@@ -1558,13 +1562,14 @@ const s = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 14,
     borderRadius: Radius.md,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    backgroundColor: Colors.background,
+    marginBottom: 10,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    backgroundColor: Colors.surface,
+    ...Shadows.cardSm,
   },
   wsRowActive: {
-    borderColor: Colors.primary,
+    borderColor: Colors.primaryLight,
     backgroundColor: Colors.primarySoft,
   },
   wsRowImg: {
@@ -1614,13 +1619,15 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: Colors.primary,
-    paddingVertical: 12,
+    paddingVertical: 13,
     borderRadius: Radius.md,
+    ...Shadows.clayButton,
   },
   modalActionBtnOutline: {
-    backgroundColor: Colors.background,
+    backgroundColor: Colors.surface,
     borderWidth: 1.5,
-    borderColor: Colors.primary,
+    borderColor: Colors.primaryLight,
+    ...Shadows.cardSm,
   },
   modalActionBtnText: {
     color: '#fff',
@@ -1635,22 +1642,17 @@ const s = StyleSheet.create({
 
   // 2. Sheet Body
   sheetBody: {
-    backgroundColor: Colors.background,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 18,
+    paddingTop: 10,
     paddingHorizontal: 16,
   },
 
-  // Hero Card
+  // Hero Card (karamel clay)
   heroCard: {
-    backgroundColor: Colors.primaryDark,
+    backgroundColor: Colors.primary,
     borderRadius: Radius.xl,
     padding: 22,
     gap: 16,
-    ...Shadows.card,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    ...Shadows.hero,
   },
   heroTopRow: {
     flexDirection: 'row',
@@ -1665,7 +1667,7 @@ const s = StyleSheet.create({
   },
   heroLabel: {
     fontSize: 13,
-    color: 'rgba(255,255,255,0.85)',
+    color: 'rgba(255,255,255,0.92)',
     fontWeight: '600',
   },
   heroAmount: {
@@ -1682,20 +1684,17 @@ const s = StyleSheet.create({
   },
   metricItem: {
     flex: 1,
-    borderRadius: 14,
-    paddingVertical: 10,
+    borderRadius: Radius.md,
+    paddingVertical: 11,
     paddingHorizontal: 12,
-    gap: 6,
+    gap: 4,
+    ...Shadows.cardSm,
   },
   metricIncome: {
-    backgroundColor: 'rgba(46, 139, 87, 0.30)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(46, 139, 87, 0.60)',
+    backgroundColor: Colors.incomeSoft,
   },
   metricExpense: {
-    backgroundColor: 'rgba(220, 76, 64, 0.30)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(220, 76, 64, 0.60)',
+    backgroundColor: Colors.expenseSoft,
   },
   metricHeader: {
     flexDirection: 'row',
@@ -1709,14 +1708,14 @@ const s = StyleSheet.create({
   },
   metricLabel: {
     fontSize: 12,
-    fontWeight: '700',
-    color: 'rgba(255,255,255,0.95)',
+    fontWeight: '800',
+    color: Colors.textSecondary,
     flexShrink: 1,
   },
   metricValue: {
     fontSize: 16,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: Colors.textDark,
     letterSpacing: -0.2,
   },
 
@@ -1731,13 +1730,13 @@ const s = StyleSheet.create({
   },
   budgetTitle: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.85)',
+    color: 'rgba(255,255,255,0.92)',
     fontWeight: '600',
   },
   budgetPercent: {
     fontSize: 13,
-    fontWeight: '800',
-    color: Colors.primaryLight,
+    fontWeight: '900',
+    color: Colors.textOnPrimary,
   },
   budgetBadge: {
     paddingHorizontal: 7,
@@ -1751,7 +1750,7 @@ const s = StyleSheet.create({
   },
   budgetFootnote: {
     fontSize: 10,
-    color: 'rgba(255,255,255,0.85)',
+    color: 'rgba(255,255,255,0.92)',
     fontWeight: '500',
     marginTop: 2,
   },
@@ -1765,28 +1764,27 @@ const s = StyleSheet.create({
   },
   quickActionBtn: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radius.xl,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
     paddingVertical: 12,
     paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 90,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    minHeight: 94,
+    gap: 7,
     ...Shadows.card,
   },
   quickActionIcon: {
     width: 44,
     height: 44,
-    borderRadius: Radius.md,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.blob,
   },
   quickActionLabel: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
     color: Colors.textDark,
     textAlign: 'center',
     height: 28,
@@ -1796,20 +1794,22 @@ const s = StyleSheet.create({
   // Segmented Control
   periodSegment: {
     flexDirection: 'row',
-    backgroundColor: Colors.cardAlt,
+    backgroundColor: Colors.surfaceInset,
     borderRadius: Radius.full,
-    padding: 4,
+    padding: 5,
+    gap: 4,
     marginTop: 20,
+    ...Shadows.inset,
   },
   periodPill: {
     flex: 1,
-    paddingVertical: 8,
+    paddingVertical: 9,
     alignItems: 'center',
     borderRadius: Radius.full,
   },
   periodPillActive: {
-    backgroundColor: '#FFFFFF',
-    ...Shadows.card,
+    backgroundColor: Colors.surface,
+    ...Shadows.cardSm,
   },
   periodPillText: {
     fontSize: 12,
@@ -1817,7 +1817,7 @@ const s = StyleSheet.create({
     color: Colors.textSecondary,
   },
   periodPillTextActive: {
-    color: Colors.primaryDark,
+    color: Colors.primary,
     fontWeight: '800',
   },
 
@@ -1830,8 +1830,8 @@ const s = StyleSheet.create({
     marginBottom: 10,
   },
   txSectionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 17,
+    fontWeight: '900',
     color: Colors.textDark,
   },
   txSectionCount: {
@@ -1844,30 +1844,29 @@ const s = StyleSheet.create({
   txItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radius.xl,
-    padding: 16,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    padding: 14,
     marginHorizontal: 16,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    marginBottom: 12,
     gap: 12,
     ...Shadows.card,
   },
   txIconCircle: {
-    width: 50,
-    height: 50,
-    borderRadius: Radius.md,
+    width: 48,
+    height: 48,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.blob,
   },
   txDetails: {
     flex: 1,
     gap: 3,
   },
   txTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 14.5,
+    fontWeight: '800',
     color: Colors.textDark,
   },
   editedTag: {
@@ -1898,8 +1897,8 @@ const s = StyleSheet.create({
     gap: 3,
   },
   txAmountText: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 14.5,
+    fontWeight: '900',
   },
   txDateText: {
     fontSize: 11,
@@ -1919,8 +1918,6 @@ const s = StyleSheet.create({
     padding: 28,
     alignItems: 'center',
     gap: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
     ...Shadows.card,
   },
   emptyIconCircle: {
@@ -1931,6 +1928,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
+    ...Shadows.blob,
   },
   emptyTitle: {
     fontSize: 20,
@@ -1946,8 +1944,8 @@ const s = StyleSheet.create({
   },
   emptyBtn: {
     backgroundColor: Colors.primary,
-    borderRadius: Radius.md,
-    paddingVertical: 14,
+    borderRadius: 22,
+    paddingVertical: 15,
     paddingHorizontal: 24,
     marginTop: 8,
     ...Shadows.float,
@@ -1990,34 +1988,35 @@ const s = StyleSheet.create({
     marginTop: -6,
   },
   sheetInput: {
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
+    borderRadius: 20,
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 15,
-    backgroundColor: Colors.background,
+    paddingVertical: 15,
+    fontSize: 15.5,
+    fontWeight: '600',
+    backgroundColor: Colors.surfaceInset,
     color: Colors.textDark,
+    ...Shadows.inset,
   },
   sheetBtn: {
     backgroundColor: Colors.primary,
-    borderRadius: Radius.md,
-    paddingVertical: 15,
+    borderRadius: 22,
+    paddingVertical: 16,
     alignItems: 'center',
     ...Shadows.float,
   },
   sheetBtnText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 15,
+    color: Colors.textOnPrimary,
+    fontWeight: '800',
+    fontSize: 15.5,
   },
   cancelBtn: {
     alignItems: 'center',
     paddingVertical: 8,
   },
   cancelBtnText: {
-    color: Colors.textMuted,
+    color: Colors.textSecondary,
     fontSize: 14,
+    fontWeight: '700',
   },
   iconGlyph: {
     fontSize: 22,
@@ -2091,7 +2090,7 @@ const s = StyleSheet.create({
     borderRadius: Radius.full,
   },
   desktopPeriodPillActive: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     ...Shadows.card,
   },
   desktopPeriodPillText: {
@@ -2116,7 +2115,7 @@ const s = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: Colors.primaryDark,
+    backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -2138,11 +2137,11 @@ const s = StyleSheet.create({
   },
   desktopKpiCardPrimary: {
     flex: 1.25,
-    backgroundColor: Colors.primaryDark,
+    backgroundColor: Colors.primary,
     borderRadius: Radius.xl,
     padding: 22,
     justifyContent: 'space-between',
-    ...Shadows.card,
+    ...Shadows.hero,
   },
   desktopKpiTop: {
     flexDirection: 'row',
@@ -2152,12 +2151,12 @@ const s = StyleSheet.create({
   desktopKpiLabelLight: {
     fontSize: 13,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.85)',
+    color: 'rgba(255,255,255,0.92)',
     letterSpacing: 0.2,
   },
   desktopKpiSubLight: {
     fontSize: 11,
-    color: 'rgba(255,255,255,0.7)',
+    color: 'rgba(255,255,255,0.92)',
     fontWeight: '600',
     marginTop: 2,
   },
@@ -2237,11 +2236,9 @@ const s = StyleSheet.create({
   },
   desktopKpiCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 20,
-    borderWidth: 1,
-    borderColor: Colors.border,
     justifyContent: 'space-between',
     ...Shadows.card,
   },
@@ -2314,23 +2311,11 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: Colors.primaryDark,
-    paddingVertical: 9,
+    backgroundColor: Colors.primary,
+    paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: Radius.lg,
-    borderTopWidth: 1.5,
-    borderTopColor: 'rgba(255, 255, 255, 0.38)',
-    borderLeftWidth: 1.5,
-    borderLeftColor: 'rgba(255, 255, 255, 0.22)',
-    borderRightWidth: 1.5,
-    borderRightColor: 'rgba(46, 24, 14, 0.28)',
-    borderBottomWidth: 2.5,
-    borderBottomColor: 'rgba(35, 18, 10, 0.45)',
-    shadowColor: '#5C2A12',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.26,
-    shadowRadius: 10,
-    elevation: 6,
+    ...Shadows.clayButton,
   },
   desktopAddTxBtnText: {
     fontSize: 12,
@@ -2339,10 +2324,8 @@ const s = StyleSheet.create({
     letterSpacing: 0.2,
   },
   desktopTxList: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
-    borderWidth: 1,
-    borderColor: Colors.border,
     overflow: 'hidden',
     ...Shadows.card,
   },
@@ -2351,11 +2334,9 @@ const s = StyleSheet.create({
     gap: 18,
   },
   desktopSideCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 20,
-    borderWidth: 1,
-    borderColor: Colors.border,
     ...Shadows.card,
   },
   desktopSideCardHeader: {
@@ -2390,28 +2371,16 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 9,
+    paddingVertical: 10,
     paddingHorizontal: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
-    borderTopWidth: 1.5,
-    borderTopColor: '#FFFFFF',
-    borderLeftWidth: 1.5,
-    borderLeftColor: '#FFFFFF',
-    borderRightWidth: 1.5,
-    borderRightColor: '#E6D7C8',
-    borderBottomWidth: 2.5,
-    borderBottomColor: '#D3BFAB',
-    shadowColor: '#6B3A17',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 3,
+    ...Shadows.cardSm,
   },
   desktopOutlineBtnText: {
     fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primaryDark,
+    fontWeight: '800',
+    color: Colors.primary,
     letterSpacing: 0.2,
   },
   desktopBudgetNote: {
@@ -2471,10 +2440,11 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: Colors.primaryDark,
+    backgroundColor: Colors.primary,
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: Radius.full,
+    ...Shadows.clayButton,
   },
   desktopSetBudgetBtnText: {
     fontSize: 12,
@@ -2508,10 +2478,11 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: Colors.primaryDark,
+    backgroundColor: Colors.primary,
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: Radius.full,
+    ...Shadows.clayButton,
   },
   desktopOtterBtnText: {
     fontSize: 12,

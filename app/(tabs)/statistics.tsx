@@ -348,7 +348,12 @@ export default function StatisticsScreen() {
 
         {/* Category selector */}
         <Text style={s.inputSectionLabel}>{t('categoryLabel') || 'Kategori'}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginBottom: 8, marginHorizontal: -4 }}
+          contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: 10 }}
+        >
           {EXPENSE_CATEGORIES.map(cat => {
             const isSelected = budgetCategory === cat;
             const cMeta = getCategoryMeta(cat);
@@ -360,7 +365,6 @@ export default function StatisticsScreen() {
                   isSelected && {
                     backgroundColor: cMeta.bg,
                     borderColor: cMeta.color,
-                    borderWidth: 1.5,
                   },
                 ]}
                 onPress={() => setBudgetCategory(cat)}
@@ -504,7 +508,7 @@ export default function StatisticsScreen() {
             <View style={[s.desktopKpiCard, isTablet && s.desktopKpiCardTablet]}>
               <View style={s.desktopKpiHeader}>
                 <View style={[s.desktopKpiIconWrap, isTablet && { width: 30, height: 30 }, { backgroundColor: Colors.primarySoft }]}>
-                  <Ionicons name="arrow-up" size={isTablet ? 15 : 18} color="#00A86B" />
+                  <Ionicons name="arrow-up" size={isTablet ? 15 : 18} color={Colors.income} />
                 </View>
                 <Text style={[s.desktopKpiLabel, isTablet && { fontSize: 12 }]}>{t('income')}</Text>
               </View>
@@ -747,7 +751,7 @@ export default function StatisticsScreen() {
                       const pct = Math.round((spent / b.amount) * 100);
                       const isOver = pct > 100;
                       const isWarning = pct >= 75 && !isOver;
-                      const barColor = isOver ? Colors.expense : isWarning ? '#FF9800' : Colors.savings;
+                      const barColor = isOver ? Colors.expense : isWarning ? Colors.warning : Colors.savings;
                       const meta = getCategoryMeta(b.category);
 
                       return (
@@ -818,7 +822,7 @@ export default function StatisticsScreen() {
 
   return (
     <View style={s.root}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -841,9 +845,9 @@ export default function StatisticsScreen() {
             onPress={() => setCalendarVisible(true)}
             activeOpacity={0.8}
           >
-            <Ionicons name="calendar-outline" size={16} color="#fff" />
+            <Ionicons name="calendar-outline" size={16} color={Colors.primary} />
             <Text style={s.calendarDropdownText}>{dateFilter.label}</Text>
-            <Ionicons name="chevron-down" size={14} color="rgba(255,255,255,0.85)" />
+            <Ionicons name="chevron-down" size={14} color={Colors.textSecondary} />
           </TouchableOpacity>
         </View>
 
@@ -881,7 +885,7 @@ export default function StatisticsScreen() {
                   value={balance}
                   prefix={balance >= 0 ? '+Rp ' : '-Rp '}
                   style={[s.netAmount, {
-                    color: balance >= 0 ? '#059669' : '#DC2626',
+                    color: balance >= 0 ? Colors.income : Colors.expense,
                   }]}
                 />
               </View>
@@ -1076,7 +1080,7 @@ export default function StatisticsScreen() {
                   const pct = Math.round((spent / b.amount) * 100);
                   const isOver = pct > 100;
                   const isWarning = pct >= 75 && !isOver;
-                  const barColor = isOver ? Colors.expense : isWarning ? '#FF9800' : Colors.savings;
+                  const barColor = isOver ? Colors.expense : isWarning ? Colors.warning : Colors.savings;
                   const catMeta = getCategoryMeta(b.category);
 
                   return (
@@ -1095,7 +1099,7 @@ export default function StatisticsScreen() {
                           <Text style={s.budgetCategoryName}>{b.category}</Text>
                         </View>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                          <View style={[s.budgetStatusBadge, { backgroundColor: isOver ? Colors.expenseSoft : isWarning ? '#FFF3E0' : Colors.savingsSoft }]}>
+                          <View style={[s.budgetStatusBadge, { backgroundColor: isOver ? Colors.expenseSoft : isWarning ? Colors.warningSoft : Colors.savingsSoft }]}>
                             <Text style={[s.budgetStatusText, { color: barColor }]}>
                               {isOver ? `${t('budgetOverbudget')} (+${pct - 100}%)` : `${pct}%`}
                             </Text>
@@ -1186,9 +1190,8 @@ export default function StatisticsScreen() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.background },
   header: {
-    backgroundColor: Colors.primaryDark,
     paddingHorizontal: 20,
-    paddingBottom: 16,
+    paddingBottom: 6,
   },
   headerTopRow: {
     flexDirection: 'row',
@@ -1196,17 +1199,22 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
   },
   headerTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#fff',
+    fontSize: 24,
+    fontWeight: '900',
+    color: Colors.textDark,
   },
   wsBadge: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    backgroundColor: Colors.surface,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
     borderRadius: Radius.full,
+    ...Shadows.cardSm,
   },
-  wsBadgeText: { fontSize: 12, color: '#fff', fontWeight: '600' },
+  wsBadgeText: {
+    fontSize: 12,
+    color: Colors.primary,
+    fontWeight: '800',
+  },
   monthScrollContent: {
     gap: 8,
     paddingTop: 14,
@@ -1224,10 +1232,7 @@ const s = StyleSheet.create({
   monthPillTextActive: { color: Colors.primary, fontWeight: '700' },
 
   body: {
-    backgroundColor: Colors.background,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 20,
+    paddingTop: 14,
     paddingHorizontal: 16,
     paddingBottom: 40,
   },
@@ -1239,11 +1244,9 @@ const s = StyleSheet.create({
   },
   summaryCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
     gap: 8,
     ...Shadows.card,
   },
@@ -1276,12 +1279,10 @@ const s = StyleSheet.create({
   },
 
   netCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 20,
     marginBottom: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
     ...Shadows.card,
   },
   netCardHeaderRow: {
@@ -1334,12 +1335,12 @@ const s = StyleSheet.create({
 
   tabSwitch: {
     flexDirection: 'row',
-    backgroundColor: Colors.cardAlt,
+    backgroundColor: Colors.surfaceInset,
     borderRadius: Radius.full,
-    padding: 4,
+    padding: 5,
+    gap: 4,
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    ...Shadows.inset,
   },
   tabBtn: {
     flex: 1,
@@ -1351,9 +1352,7 @@ const s = StyleSheet.create({
   },
   tabBtnActiveExpense: {
     backgroundColor: Colors.expenseSoft,
-    borderWidth: 1.5,
-    borderColor: Colors.expense,
-    ...Shadows.card,
+    ...Shadows.cardSm,
   },
   tabBtnTextActiveExpense: {
     color: Colors.expense,
@@ -1361,9 +1360,7 @@ const s = StyleSheet.create({
   },
   tabBtnActiveIncome: {
     backgroundColor: Colors.incomeSoft,
-    borderWidth: 1.5,
-    borderColor: Colors.income,
-    ...Shadows.card,
+    ...Shadows.cardSm,
   },
   tabBtnTextActiveIncome: {
     color: Colors.income,
@@ -1396,21 +1393,20 @@ const s = StyleSheet.create({
   catCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 16,
     marginBottom: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
     gap: 14,
     ...Shadows.card,
   },
   catIcon: {
     width: 48,
     height: 48,
-    borderRadius: 14,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.blob,
   },
   catMid: { flex: 1, gap: 2 },
   catNameRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -1422,11 +1418,9 @@ const s = StyleSheet.create({
   budgetSection: {
     marginTop: 6,
     marginBottom: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
     ...Shadows.card,
     gap: 12,
   },
@@ -1447,17 +1441,16 @@ const s = StyleSheet.create({
     marginTop: 1,
   },
   setBudgetBtn: {
-    backgroundColor: Colors.primarySoft,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Colors.primary,
+    ...Shadows.clayButton,
   },
   setBudgetBtnText: {
     fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
+    fontWeight: '800',
+    color: Colors.textOnPrimary,
   },
   noBudgetBox: {
     alignItems: 'center',
@@ -1474,12 +1467,11 @@ const s = StyleSheet.create({
     color: Colors.primary,
   },
   budgetCard: {
-    backgroundColor: Colors.background,
+    backgroundColor: Colors.surfaceInset,
     borderRadius: Radius.md,
     padding: 14,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
     gap: 8,
+    ...Shadows.inset,
   },
   budgetTopRow: {
     flexDirection: 'row',
@@ -1494,12 +1486,13 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   budgetEditAffordance: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: Colors.primarySoft,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: Colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.cardSm,
   },
   budgetCategoryName: {
     fontSize: 14,
@@ -1545,28 +1538,26 @@ const s = StyleSheet.create({
     marginBottom: 12,
   },
   quickAmountBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: Radius.full,
-    backgroundColor: Colors.cardAlt,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+    ...Shadows.cardSm,
   },
   quickAmountBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 11.5,
+    fontWeight: '800',
     color: Colors.textSecondary,
   },
   deleteBudgetBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: Radius.md,
+    paddingVertical: 13,
+    borderRadius: 20,
     backgroundColor: Colors.expenseSoft,
-    borderWidth: 1,
-    borderColor: '#FFD7DB',
     marginTop: 4,
+    ...Shadows.cardSm,
   },
   deleteBudgetBtnText: {
     fontSize: 13,
@@ -1595,52 +1586,55 @@ const s = StyleSheet.create({
     color: Colors.textSecondary,
   },
   sheetInput: {
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
+    borderRadius: 20,
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 15,
-    backgroundColor: Colors.background,
+    paddingVertical: 15,
+    fontSize: 15.5,
+    fontWeight: '600',
+    backgroundColor: Colors.surfaceInset,
     color: Colors.textDark,
+    ...Shadows.inset,
   },
   sheetBtn: {
     backgroundColor: Colors.primary,
-    borderRadius: Radius.md,
-    paddingVertical: 14,
+    borderRadius: 22,
+    paddingVertical: 16,
     alignItems: 'center',
     ...Shadows.float,
   },
   sheetBtnText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 15,
+    color: Colors.textOnPrimary,
+    fontWeight: '800',
+    fontSize: 15.5,
   },
   cancelBtn: {
     alignItems: 'center',
     paddingVertical: 8,
   },
   cancelBtnText: {
-    color: Colors.textMuted,
+    color: Colors.textSecondary,
     fontSize: 14,
+    fontWeight: '700',
   },
   catChip: {
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: Radius.full,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderWidth: 2,
+    borderColor: 'transparent',
     marginRight: 8,
-    backgroundColor: Colors.background,
+    marginVertical: 4,
+    backgroundColor: Colors.surface,
+    ...Shadows.cardSm,
   },
   catChipActive: {
-    borderColor: Colors.primary,
+    borderColor: Colors.primaryLight,
     backgroundColor: Colors.primarySoft,
   },
   catChipText: {
     fontSize: 13,
-    color: Colors.textMuted,
-    fontWeight: '600',
+    color: Colors.textSecondary,
+    fontWeight: '700',
   },
   catChipTextActive: {
     color: Colors.primary,
@@ -1654,17 +1648,16 @@ const s = StyleSheet.create({
     alignSelf: 'flex-start',
     gap: 8,
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderRadius: Radius.full,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: Colors.surface,
     marginTop: 14,
+    ...Shadows.cardSm,
   },
   calendarDropdownText: {
     fontSize: 13,
-    fontWeight: '700',
-    color: '#fff',
+    fontWeight: '800',
+    color: Colors.textDark,
   },
 
   // ── Pie Chart Collapsible ──────────────────────────────────────────────
@@ -1676,8 +1669,6 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     backgroundColor: Colors.card,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
     marginBottom: 14,
     ...Shadows.card,
   },
@@ -1696,8 +1687,6 @@ const s = StyleSheet.create({
     borderRadius: Radius.lg,
     padding: 18,
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
     alignItems: 'center',
     ...Shadows.card,
   },
@@ -1794,11 +1783,9 @@ const s = StyleSheet.create({
   },
   desktopKpiCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 20,
-    borderWidth: 1,
-    borderColor: Colors.border,
     justifyContent: 'space-between',
     ...Shadows.card,
   },
@@ -1832,20 +1819,20 @@ const s = StyleSheet.create({
   },
   desktopKpiCardPrimary: {
     flex: 1.25,
-    backgroundColor: Colors.primaryDark,
+    backgroundColor: Colors.primary,
     borderRadius: Radius.xl,
     padding: 20,
     justifyContent: 'space-between',
-    ...Shadows.card,
+    ...Shadows.hero,
   },
   desktopKpiLabelLight: {
     fontSize: 13,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.85)',
+    color: 'rgba(255,255,255,0.92)',
   },
   desktopKpiSubLight: {
     fontSize: 11,
-    color: 'rgba(255,255,255,0.7)',
+    color: 'rgba(255,255,255,0.92)',
     fontWeight: '600',
     marginTop: 2,
   },
@@ -1871,7 +1858,7 @@ const s = StyleSheet.create({
   desktopBadgeGreenText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#27C93F',
+    color: Colors.income,
   },
   desktopContentGrid: {
     flexDirection: 'row',
@@ -1883,11 +1870,9 @@ const s = StyleSheet.create({
     gap: 18,
   },
   desktopCardBox: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 20,
-    borderWidth: 1,
-    borderColor: Colors.border,
     ...Shadows.card,
   },
   desktopCardBoxTitle: {
@@ -1978,12 +1963,11 @@ const s = StyleSheet.create({
     gap: 16,
   },
   insightCard: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: Colors.savingsSoft,
     borderRadius: Radius.lg,
     padding: 14,
     marginTop: 12,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
+    ...Shadows.inset,
   },
   insightHeader: {
     flexDirection: 'row',
@@ -1993,15 +1977,15 @@ const s = StyleSheet.create({
   },
   insightTitle: {
     fontSize: 13,
-    fontWeight: '700',
-    color: '#92400E',
+    fontWeight: '800',
+    color: Colors.savingsText,
   },
   insightItem: {
     marginTop: 4,
   },
   insightText: {
     fontSize: 12,
-    color: '#78350F',
+    color: Colors.textDark,
     lineHeight: 18,
   },
 });

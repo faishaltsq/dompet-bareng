@@ -12,7 +12,7 @@ import { useRouter, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '@/context/LanguageContext';
 import OtterMascot from '@/components/OtterMascot';
-import { Radius, Colors, Motion } from '@/constants/theme';
+import { Radius, Colors, Motion, Shadows } from '@/constants/theme';
 
 export default function DesktopSidebar() {
   const router = useRouter();
@@ -276,19 +276,7 @@ const s = StyleSheet.create({
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    borderTopWidth: 1.5,
-    borderTopColor: 'rgba(255, 255, 255, 0.4)',
-    borderLeftWidth: 1.5,
-    borderLeftColor: 'rgba(255, 255, 255, 0.25)',
-    borderRightWidth: 1.5,
-    borderRightColor: 'rgba(0, 0, 0, 0.2)',
-    borderBottomWidth: 2.5,
-    borderBottomColor: 'rgba(0, 0, 0, 0.35)',
-    shadowColor: '#100502',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 5,
+    ...Shadows.clayButton,
   },
   brandText: {
     fontSize: 18,
@@ -333,23 +321,12 @@ const s = StyleSheet.create({
     overflow: 'hidden',
   },
   navItemActiveClay: {
-    borderTopWidth: 1.5,
-    borderTopColor: 'rgba(255, 255, 255, 0.32)',
-    borderLeftWidth: 1.5,
-    borderLeftColor: 'rgba(255, 255, 255, 0.18)',
-    borderRightWidth: 1.5,
-    borderRightColor: 'rgba(0, 0, 0, 0.25)',
-    borderBottomWidth: 2,
-    borderBottomColor: 'rgba(0, 0, 0, 0.4)',
-    shadowColor: '#100502',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    boxShadow: '0px 6px 14px rgba(0, 0, 0, 0.32)',
   },
   navItemActiveLayer: {
     backgroundColor: Colors.primary,
     borderRadius: Radius.lg,
+    boxShadow: 'inset 0px -3px 0px rgba(0, 0, 0, 0.22), inset 0px 3px 6px rgba(255, 214, 180, 0.4)',
   },
   navLabel: {
     fontSize: 14,
@@ -372,19 +349,7 @@ const s = StyleSheet.create({
     borderRadius: Radius.xl,
     padding: 16,
     alignItems: 'center',
-    borderTopWidth: 1.5,
-    borderTopColor: 'rgba(255, 255, 255, 0.18)',
-    borderLeftWidth: 1.5,
-    borderLeftColor: 'rgba(255, 255, 255, 0.1)',
-    borderRightWidth: 1.5,
-    borderRightColor: 'rgba(0, 0, 0, 0.2)',
-    borderBottomWidth: 2.5,
-    borderBottomColor: 'rgba(0, 0, 0, 0.35)',
-    shadowColor: '#100502',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.28,
-    shadowRadius: 12,
-    elevation: 4,
+    boxShadow: '0px 8px 18px rgba(0, 0, 0, 0.3), inset 0px 2px 4px rgba(255, 255, 255, 0.1), inset 0px -3px 6px rgba(0, 0, 0, 0.18)',
     gap: 8,
   },
   mascotWrap: {

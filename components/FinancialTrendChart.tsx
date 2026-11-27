@@ -382,8 +382,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
     padding: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
     ...Shadows.card,
   },
   headerRow: {

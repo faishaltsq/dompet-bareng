@@ -335,12 +335,12 @@ export default function AddTransactionModal() {
 
   return (
     <View style={[s.root, { paddingTop: insets.top }]}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
       {/* Header */}
       <View style={s.header}>
         <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
-          <Ionicons name="close" size={22} color="#FFFFFF" />
+          <Ionicons name="close" size={22} color={Colors.primaryDark} />
         </TouchableOpacity>
         <Text style={s.headerTitle}>{t('recordTxTitle')}</Text>
         <View style={{ width: 40 }} />
@@ -483,7 +483,7 @@ export default function AddTransactionModal() {
                     key={cat}
                     style={[s.chip, active && {
                       backgroundColor: isExpense ? Colors.expenseSoft : Colors.incomeSoft,
-                      borderColor: isExpense ? Colors.expense : Colors.income,
+                      borderColor: isExpense ? Colors.expenseBright : Colors.incomeBright,
                     }]}
                     onPress={() => setCategory(cat)}
                   >
@@ -590,7 +590,7 @@ export default function AddTransactionModal() {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.primaryDark },
+  root: { flex: 1, backgroundColor: Colors.background },
   kav: { flex: 1 },
 
   header: {
@@ -601,24 +601,24 @@ const s = StyleSheet.create({
     paddingVertical: 16,
   },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: Colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.cardSm,
   },
-  backBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  headerTitle: { fontSize: 18, fontWeight: '800', color: '#fff' },
+  backBtnText: { color: Colors.primaryDark, fontSize: 16, fontWeight: '700' },
+  headerTitle: { fontSize: 18, fontWeight: '900', color: Colors.textDark },
 
   content: {
     flexGrow: 1,
     backgroundColor: Colors.background,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingTop: 6,
     gap: 18,
-    // padding bawah ekstra agar save button tidak terpotong keyboard di Android
+    // padding bawah ekstra agar tombol simpan tidak menempel tepi layar
     paddingBottom: 40,
   },
 
@@ -629,22 +629,24 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 14,
-    borderRadius: Radius.md,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadows.card,
+    paddingVertical: 15,
+    borderRadius: 22,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    backgroundColor: Colors.surfaceInset,
+    ...Shadows.inset,
   },
   switchBtnExpense: {
-    backgroundColor: Colors.coralSoft,
-    borderColor: Colors.coralExpense,
+    backgroundColor: Colors.expenseSoft,
+    borderColor: Colors.expenseBright,
+    ...Shadows.card,
   },
   switchBtnIncome: {
     backgroundColor: Colors.incomeSoft,
-    borderColor: Colors.income,
+    borderColor: Colors.incomeBright,
+    ...Shadows.card,
   },
-  switchBtnInactive: { opacity: 0.55 },
+  switchBtnInactive: {},
   switchEmoji: { fontSize: 16 },
   switchText: { fontSize: 14, fontWeight: '600', color: Colors.textMuted },
   switchTextActive: { color: Colors.textDark, fontWeight: '800' },
@@ -652,15 +654,14 @@ const s = StyleSheet.create({
   amountCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radius.xl,
-    padding: 20,
+    backgroundColor: Colors.surfaceInset,
+    borderRadius: 26,
+    paddingHorizontal: 22,
+    paddingVertical: 18,
     gap: 8,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadows.card,
+    ...Shadows.inset,
   },
-  amountCurrency: { fontSize: 28, fontWeight: '800', color: Colors.textMuted },
+  amountCurrency: { fontSize: 28, fontWeight: '900', color: Colors.textSecondary },
   amountInput: { flex: 1, fontSize: 40, fontWeight: '900', padding: 0 },
 
   sectionLabel: {
@@ -678,11 +679,12 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: Radius.full,
-    backgroundColor: Colors.card,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    ...Shadows.cardSm,
   },
-  chipText: { fontSize: 13, fontWeight: '600', color: Colors.textSecondary },
+  chipText: { fontSize: 13, fontWeight: '700', color: Colors.textSecondary },
 
   // Catatan section
   noteSection: { gap: 8 },
@@ -697,10 +699,9 @@ const s = StyleSheet.create({
     gap: 5,
     backgroundColor: Colors.accentBlueSoft,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Colors.accentBlue + '40',
+    ...Shadows.cardSm,
   },
   receiptBtnText: {
     fontSize: 12,
@@ -708,26 +709,24 @@ const s = StyleSheet.create({
     color: Colors.accentBlue,
   },
   noteInput: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
+    borderRadius: 22,
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 16,
-    backgroundColor: '#FFFFFF',
-    minHeight: 80,
+    backgroundColor: Colors.surfaceInset,
+    minHeight: 86,
     textAlignVertical: 'top',
     color: Colors.textDark,
+    ...Shadows.inset,
   },
 
   // Receipt preview (di dalam section catatan)
   receiptPreview: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.md,
     padding: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
     gap: 8,
+    ...Shadows.cardSm,
   },
   receiptPreviewHeader: {
     flexDirection: 'row',
@@ -760,10 +759,10 @@ const s = StyleSheet.create({
   },
 
   saveBtn: {
-    borderRadius: Radius.md,
-    paddingVertical: 16,
+    borderRadius: 24,
+    paddingVertical: 17,
     alignItems: 'center',
-    ...Shadows.float,
+    ...Shadows.clayAny,
   },
   saveBtnText: { color: '#fff', fontWeight: '800', fontSize: 16 },
 
@@ -773,13 +772,13 @@ const s = StyleSheet.create({
   },
   scanBtn: {
     backgroundColor: Colors.primaryDark,
-    borderRadius: Radius.md,
-    paddingVertical: 14,
+    borderRadius: 22,
+    paddingVertical: 15,
     paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
-    ...Shadows.card,
+    minHeight: 50,
+    ...Shadows.clayAny,
   },
   scanBtnInner: {
     flexDirection: 'row',
@@ -787,16 +786,16 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   scanBtnText: {
-    color: '#fff',
-    fontWeight: '700',
+    color: Colors.textOnPrimary,
+    fontWeight: '800',
     fontSize: 14,
   },
   scanResultCard: {
     backgroundColor: Colors.card,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     padding: 16,
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
+    borderWidth: 2,
+    borderColor: Colors.primaryLight,
     gap: 10,
     ...Shadows.card,
   },
@@ -834,9 +833,10 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: Colors.primary,
-    paddingVertical: 10,
-    borderRadius: Radius.sm,
-    minHeight: 40,
+    paddingVertical: 11,
+    borderRadius: 16,
+    minHeight: 42,
+    ...Shadows.clayButton,
   },
   applyBtnText: {
     color: '#fff',
@@ -845,12 +845,13 @@ const s = StyleSheet.create({
   },
   discardBtn: {
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.border,
+    paddingVertical: 11,
+    borderRadius: 16,
+    backgroundColor: Colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 40,
+    minHeight: 42,
+    ...Shadows.cardSm,
   },
   discardBtnText: {
     color: Colors.textSecondary,

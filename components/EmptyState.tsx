@@ -7,7 +7,7 @@ import {
   StyleProp,
   ViewStyle,
 } from 'react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Radius, Shadows } from '@/constants/theme';
 import OtterMascot, { OtterVariant, OtterSize } from '@/components/OtterMascot';
 import { FadeSlideIn } from '@/components/Animated';
 export interface EmptyStateProps {
@@ -94,12 +94,13 @@ const styles = StyleSheet.create({
     marginTop: 8,
     backgroundColor: Colors.primary,
     borderRadius: Radius.full,
-    paddingVertical: 10,
+    paddingVertical: 11,
     paddingHorizontal: 24,
+    ...Shadows.clayButton,
   },
   actionText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
+    color: Colors.textOnPrimary,
+    fontWeight: '800',
     fontSize: 13,
   },
 });

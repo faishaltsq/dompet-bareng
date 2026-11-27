@@ -9,7 +9,7 @@ import Animated, {
   cancelAnimation,
   SharedValue,
 } from 'react-native-reanimated';
-import { Colors } from '@/constants/theme';
+import { Colors, Radius, Shadows } from '@/constants/theme';
 
 // Shared animation driver: satu loop untuk semua skeleton di subtree yang sama
 const SkeletonContext = createContext<SharedValue<number> | null>(null);
@@ -169,18 +169,16 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.card,
     marginHorizontal: 16,
     marginTop: 14,
-    borderRadius: 20,
+    borderRadius: Radius.xl,
     padding: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    ...Shadows.card,
   },
   txItem: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.card,
     padding: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    ...Shadows.card,
   },
 });

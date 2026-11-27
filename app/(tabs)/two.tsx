@@ -939,7 +939,7 @@ export default function SettingsScreen() {
                   style={[s.menuRow, { borderBottomWidth: 1, borderColor: Colors.cardAlt }]}
                   onPress={() => setJoinModalVisible(true)}
                 >
-                  <View style={[s.menuIcon, { backgroundColor: '#F3E8FF' }]}>
+                  <View style={[s.menuIcon, { backgroundColor: Colors.accentPurpleSoft }]}>
                     <Ionicons name="enter-outline" size={18} color={Colors.accentPurple} />
                   </View>
                   <View style={{ flex: 1 }}>
@@ -1204,7 +1204,7 @@ export default function SettingsScreen() {
   }
   return (
     <View style={s.root}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -1351,12 +1351,11 @@ export default function SettingsScreen() {
           {/* ═══════════════════════════════════════════════════════════════ */}
           <Text style={s.sectionHeader}>{t('walletSettings')}</Text>
 
-          <TouchableOpacity testID="my-join-requests" accessibilityRole="button" style={s.menuRow} onPress={() => router.push('/join-requests')}>
-            <View style={[s.menuIcon, { backgroundColor: Colors.primarySoft }]}><Ionicons name="time-outline" size={18} color={Colors.primary} /></View>
-            <View style={{ flex: 1 }}><Text style={s.menuTitle}>{t('myJoinRequests')}</Text></View><Text style={s.menuArrow}>›</Text>
-          </TouchableOpacity>
-
           <Animated.View entering={reducedMotion ? FadeIn.duration(Motion.duration.fast) : FadeInDown.delay(100).duration(400)} style={s.menuGroup}>
+            <TouchableOpacity testID="my-join-requests" accessibilityRole="button" style={s.menuRow} onPress={() => router.push('/join-requests')}>
+              <View style={[s.menuIcon, { backgroundColor: Colors.primarySoft }]}><Ionicons name="time-outline" size={18} color={Colors.primary} /></View>
+              <View style={{ flex: 1 }}><Text style={s.menuTitle}>{t('myJoinRequests')}</Text></View><Text style={s.menuArrow}>›</Text>
+            </TouchableOpacity>
             {isAdmin && isRegisteredUser && <TouchableOpacity testID="show-wallet-qr" accessibilityRole="button" style={s.menuRow} onPress={() => { setModalScope(inviteScope); setQrVisible(true); }}>
               <View style={[s.menuIcon, { backgroundColor: Colors.primarySoft }]}><Ionicons name="qr-code-outline" size={18} color={Colors.primary} /></View>
               <View style={{ flex: 1 }}><Text style={s.menuTitle}>{t('walletQrTitle')}</Text></View><Text style={s.menuArrow}>›</Text>
@@ -1530,7 +1529,7 @@ export default function SettingsScreen() {
 
           <Animated.View entering={reducedMotion ? FadeIn.duration(Motion.duration.fast) : FadeInDown.delay(180).duration(400)} style={s.menuGroup}>
             <TouchableOpacity style={s.menuRow} onPress={() => setJoinModalVisible(true)}>
-              <View style={[s.menuIcon, { backgroundColor: '#F3E8FF' }]}>
+              <View style={[s.menuIcon, { backgroundColor: Colors.accentPurpleSoft }]}>
                 <Ionicons name="enter-outline" size={18} color={Colors.accentPurple} />
               </View>
               <View style={{ flex: 1 }}>
@@ -1664,26 +1663,23 @@ export default function SettingsScreen() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.background },
   header: {
-    backgroundColor: Colors.primaryDark,
     paddingHorizontal: 20,
-    paddingBottom: 20,
+    paddingBottom: 6,
   },
   headerTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#fff',
+    fontSize: 24,
+    fontWeight: '900',
+    color: Colors.textDark,
   },
   headerSubtitle: {
     fontSize: 13,
-    color: 'rgba(255,255,255,0.8)',
+    color: Colors.textSecondary,
+    fontWeight: '600',
     marginTop: 2,
   },
 
   body: {
-    backgroundColor: Colors.background,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 18,
+    paddingTop: 10,
     paddingHorizontal: 16,
   },
 
@@ -1700,12 +1696,10 @@ const s = StyleSheet.create({
 
   // ── User Card ─────────────────────────────────────────────────────────────
   userCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 18,
     gap: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
     ...Shadows.card,
   },
   userCardMascot: {
@@ -1720,16 +1714,17 @@ const s = StyleSheet.create({
     gap: 14,
   },
   userAvatarWrapper: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 62,
+    height: 62,
+    borderRadius: 31,
     backgroundColor: Colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: Colors.primary,
+    borderWidth: 3,
+    borderColor: Colors.surface,
     position: 'relative',
+    ...Shadows.cardSm,
   },
   userAvatarImage: {
     width: 60,
@@ -1782,20 +1777,20 @@ const s = StyleSheet.create({
     marginTop: 4,
   },
   authBadgeGoogle: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: Colors.incomeSoft,
   },
   authBadgeGuest: {
-    backgroundColor: '#FFF3E0',
+    backgroundColor: Colors.warningSoft,
   },
   authBadgeText: {
     fontSize: 10,
     fontWeight: '700',
   },
   authBadgeTextGoogle: {
-    color: '#2E7D32',
+    color: Colors.income,
   },
   authBadgeTextGuest: {
-    color: '#E65100',
+    color: Colors.warningText,
   },
   googleMiniIcon: {
     fontSize: 10,
@@ -1809,7 +1804,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderWidth: 1.5,
     borderColor: '#4285F4',
     borderRadius: Radius.md,
@@ -1838,11 +1833,9 @@ const s = StyleSheet.create({
 
   // ── Active Workspace Card ──────────────────────────────────────────────────
   wsActiveCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
     ...Shadows.card,
   },
   wsActiveHeader: {
@@ -1853,14 +1846,13 @@ const s = StyleSheet.create({
   wsImageWrapper: {
     width: 50,
     height: 50,
-    borderRadius: 14,
+    borderRadius: 16,
     backgroundColor: Colors.savingsSoft,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
     position: 'relative',
-    borderWidth: 1.5,
-    borderColor: Colors.border,
+    ...Shadows.blob,
   },
   wsImage: {
     width: 50,
@@ -1916,25 +1908,22 @@ const s = StyleSheet.create({
     color: Colors.accentBlue,
   },
   switchWsBtn: {
-    backgroundColor: Colors.background,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: Radius.md,
+    backgroundColor: Colors.surface,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: Radius.full,
+    ...Shadows.cardSm,
   },
   switchWsBtnText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
     color: Colors.primary,
   },
 
   // ── Menu Group & Rows ──────────────────────────────────────────────────────
   menuGroup: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
-    borderWidth: 1,
-    borderColor: Colors.border,
     overflow: 'hidden',
     ...Shadows.card,
   },
@@ -1947,18 +1936,19 @@ const s = StyleSheet.create({
     borderBottomColor: Colors.borderLight,
   },
   menuRowDanger: {
-    backgroundColor: '#FFF9F9',
+    backgroundColor: Colors.expenseSoft,
   },
   menuIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.blob,
   },
   menuTitle: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '800',
     color: Colors.textDark,
   },
   menuDesc: {
@@ -1967,44 +1957,43 @@ const s = StyleSheet.create({
     marginTop: 1,
   },
   updateBtn: {
-    backgroundColor: Colors.primarySoft,
-    borderWidth: 1,
-    borderColor: Colors.primary,
+    backgroundColor: Colors.surface,
     borderRadius: Radius.full,
     paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingVertical: 7,
     minWidth: 70,
     alignItems: 'center' as const,
+    ...Shadows.cardSm,
   },
   updateBtnText: {
     fontSize: 12,
-    fontWeight: '700' as const,
+    fontWeight: '800' as const,
     color: Colors.primary,
   },
   langSegment: {
     flexDirection: 'row',
-    backgroundColor: Colors.cardAlt,
+    backgroundColor: Colors.surfaceInset,
     borderRadius: Radius.full,
-    padding: 3,
+    padding: 4,
     gap: 2,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    ...Shadows.inset,
   },
   langBtn: {
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: Radius.full,
   },
   langBtnActive: {
     backgroundColor: Colors.primary,
+    ...Shadows.clayButton,
   },
   langBtnText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
     color: Colors.textMuted,
   },
   langBtnTextActive: {
-    color: '#fff',
+    color: Colors.textOnPrimary,
   },
   menuArrow: {
     fontSize: 20,
@@ -2031,14 +2020,13 @@ const s = StyleSheet.create({
     fontWeight: '700',
   },
   kickBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: Colors.expenseSoft,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#FFD7DB',
+    ...Shadows.cardSm,
   },
   kickBtnText: {
     color: Colors.expense,
@@ -2048,17 +2036,16 @@ const s = StyleSheet.create({
 
   signOutBtn: {
     backgroundColor: Colors.expenseSoft,
-    borderRadius: Radius.md,
-    paddingVertical: 14,
+    borderRadius: 22,
+    paddingVertical: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#FFD7DB',
+    ...Shadows.cardSm,
   },
   signOutBtnText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '800',
     color: Colors.expense,
   },
 
@@ -2069,13 +2056,14 @@ const s = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 14,
     borderRadius: Radius.md,
-    marginBottom: 6,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    backgroundColor: Colors.background,
+    marginBottom: 10,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    backgroundColor: Colors.surface,
+    ...Shadows.cardSm,
   },
   wsPickerRowActive: {
-    borderColor: Colors.primary,
+    borderColor: Colors.primaryLight,
     backgroundColor: Colors.primarySoft,
   },
   wsPickerImg: {
@@ -2135,35 +2123,35 @@ const s = StyleSheet.create({
     marginBottom: 4,
   },
   sheetInput: {
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    borderRadius: Radius.md,
+    borderRadius: 20,
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 15,
-    backgroundColor: Colors.background,
+    paddingVertical: 15,
+    fontSize: 15.5,
+    fontWeight: '600',
+    backgroundColor: Colors.surfaceInset,
     color: Colors.textDark,
+    ...Shadows.inset,
   },
   sheetBtn: {
     backgroundColor: Colors.primary,
-    borderRadius: Radius.md,
-    paddingVertical: 14,
+    borderRadius: 22,
+    paddingVertical: 16,
     alignItems: 'center',
-    marginTop: 4,
     ...Shadows.float,
   },
   sheetBtnText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 15,
+    color: Colors.textOnPrimary,
+    fontWeight: '800',
+    fontSize: 15.5,
   },
   cancelBtn: {
     alignItems: 'center',
     paddingVertical: 8,
   },
   cancelBtnText: {
-    color: Colors.textMuted,
+    color: Colors.textSecondary,
     fontSize: 14,
+    fontWeight: '700',
   },
 
   // ── OTA Update Modal ──
@@ -2293,11 +2281,9 @@ const s = StyleSheet.create({
     gap: 18,
   },
   desktopCardBox: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 20,
-    borderWidth: 1,
-    borderColor: Colors.border,
     ...Shadows.card,
   },
   desktopCardBoxTitle: {
@@ -2310,12 +2296,11 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: Colors.cardAlt,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
     borderRadius: Radius.md,
     paddingVertical: 10,
     paddingHorizontal: 14,
+    ...Shadows.cardSm,
   },
   desktopWsActionText: {
     fontSize: 13,

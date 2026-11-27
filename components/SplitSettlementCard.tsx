@@ -72,12 +72,10 @@ export default function SplitSettlementCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radius.lg,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.xl,
     padding: 16,
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
     ...Shadows.card,
   },
   header: {
@@ -95,9 +93,10 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: Radius.full,
-    backgroundColor: '#F8F5F0',
+    backgroundColor: Colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Shadows.blob,
   },
   headerTitle: {
     fontSize: 15,
@@ -105,7 +104,7 @@ const styles = StyleSheet.create({
     color: Colors.textDark,
   },
   countBadge: {
-    backgroundColor: '#F4EFEA',
+    backgroundColor: Colors.surfaceInset,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: Radius.full,
@@ -122,11 +121,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FCFBF9',
+    backgroundColor: Colors.surfaceInset,
     borderRadius: Radius.md,
     padding: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    ...Shadows.inset,
   },
   itemLeft: {
     flexDirection: 'row',
@@ -167,8 +165,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: Colors.primary,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: Radius.md,
+    ...Shadows.clayButton,
   },
   settleBtnText: {
     fontSize: 12,
