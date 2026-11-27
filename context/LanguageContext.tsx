@@ -280,6 +280,9 @@ const translations = {
     labelReceiptPhoto: 'Foto Struk / Nota',
     labelTapZoom: 'Tap untuk memperbesar',
     labelTapClose: 'Tap untuk menutup',
+    receiptLoading: 'Memuat foto struk...',
+    receiptLoadFailed: 'Foto struk tidak dapat dibuka. Akses mungkin sudah berubah.',
+    retry: 'Coba lagi',
     labelAmountRp: 'Nominal (Rp)',
     labelMemberSuffix: '(Kamu)',
 
@@ -675,6 +678,9 @@ const translations = {
     labelReceiptPhoto: 'Receipt / Bill Photo',
     labelTapZoom: 'Tap to enlarge',
     labelTapClose: 'Tap to close',
+    receiptLoading: 'Loading receipt photo...',
+    receiptLoadFailed: 'Receipt photo cannot be opened. Access may have changed.',
+    retry: 'Try again',
     labelAmountRp: 'Amount (Rp)',
     labelMemberSuffix: '(You)',
 

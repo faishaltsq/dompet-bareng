@@ -89,7 +89,7 @@ describe('scanTransactionImage client helper', () => {
     await expect(scanPromise).rejects.toThrow();
   });
   it('falls back to direct vision endpoint when proxy is unreachable and AI key is present', async () => {
-    vi.stubEnv('EXPO_PUBLIC_AI_BASE_URL', 'http://127.0.0.1:20128/v1');
+    vi.stubEnv('EXPO_PUBLIC_AI_BASE_URL', 'http://127.0.0.1:20127/v1');
     vi.stubEnv('EXPO_PUBLIC_AI_API_KEY', 'synthetic-direct-key');
 
     const inspected = inspectReceiptImage(VALID_PNG_BASE64);

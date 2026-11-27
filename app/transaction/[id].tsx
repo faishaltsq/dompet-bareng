@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -32,6 +32,7 @@ import {
 } from '@/lib/utils';
 import { Colors, Shadows, Radius } from '@/constants/theme';
 import SwipeableModal from '@/components/SwipeableModal';
+import { resolveReceiptUrl, type ReceiptRecord } from '@/lib/receipts';
 
 export default function TransactionDetailScreen() {
   const router = useRouter();
@@ -52,6 +53,53 @@ export default function TransactionDetailScreen() {
   const [editDesc, setEditDesc] = useState(tx?.description || '');
   const [editAmount, setEditAmount] = useState(tx?.amount?.toString() || '');
   const [receiptZoom, setReceiptZoom] = useState(false);
+
+  // ── Struk: signed URL sementara untuk receipt_path privat, fallback image_url lama ──
+  const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+  const [receiptLoading, setReceiptLoading] = useState(false);
+  const [receiptError, setReceiptError] = useState(false);
+  const receiptExpiryRef = useRef<number | null>(null);
+
+  const receiptRecord = (tx ?? undefined) as ReceiptRecord | undefined;
+  const hasReceipt = Boolean(receiptRecord?.receipt_path || receiptRecord?.image_url);
+
+  const loadReceipt = useCallback(async (record: ReceiptRecord) => {
+    setReceiptLoading(true);
+    setReceiptError(false);
+    try {
+      const resolved = await resolveReceiptUrl(record);
+      setReceiptUrl(resolved?.url ?? null);
+      receiptExpiryRef.current = resolved?.expiresAt ?? null;
+      if (!resolved) setReceiptError(false);
+    } catch (err) {
+      console.warn('resolveReceiptUrl failed:', err);
+      setReceiptUrl(null);
+      receiptExpiryRef.current = null;
+      setReceiptError(true);
+    } finally {
+      setReceiptLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!receiptRecord) {
+      setReceiptUrl(null);
+      receiptExpiryRef.current = null;
+      return;
+    }
+    loadReceipt(receiptRecord);
+  }, [receiptRecord?.receipt_path, receiptRecord?.image_url]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Refresh signed URL tepat sebelum kedaluwarsa saat modal zoom terbuka
+  useEffect(() => {
+    if (!receiptZoom || !receiptExpiryRef.current) return;
+    const remaining = receiptExpiryRef.current - Date.now();
+    if (remaining <= 0) return;
+    const timer = setTimeout(() => {
+      if (receiptRecord) loadReceipt(receiptRecord);
+    }, remaining - 5000);
+    return () => clearTimeout(timer);
+  }, [receiptZoom, receiptUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!tx) {
     return (
@@ -281,30 +329,49 @@ export default function TransactionDetailScreen() {
         </Animated.View>
 
         {/* Struk / Receipt Image */}
-        {tx.image_url ? (
+        {hasReceipt ? (
           <>
             <Animated.View entering={FadeIn.delay(160).duration(400)} style={s.receiptCard}>
               <View style={s.receiptCardHeader}>
                 <Ionicons name="image-outline" size={16} color={Colors.textSecondary} style={{ marginRight: 6 }} />
                 <Text style={s.receiptCardTitle}>{t('labelReceiptPhoto')}</Text>
               </View>
-              <TouchableOpacity onPress={() => setReceiptZoom(true)} activeOpacity={0.85}>
-                <Image
-                  source={{ uri: tx.image_url }}
-                  style={s.receiptImage}
-                  resizeMode="contain"
-                  accessible={true}
-                  accessibilityLabel="Foto struk transaksi, tap untuk memperbesar"
-                />
-                <Text style={{ textAlign: 'center', fontSize: 11, color: Colors.textMuted, marginTop: 4 }}>{t('labelTapZoom')}</Text>
-              </TouchableOpacity>
+              {receiptLoading || (receiptUrl === null && !receiptError) ? (
+                <View style={s.receiptStateBox}>
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                  <Text style={s.receiptStateText}>{t('receiptLoading')}</Text>
+                </View>
+              ) : receiptError ? (
+                <View style={s.receiptStateBox}>
+                  <Ionicons name="lock-closed-outline" size={22} color={Colors.textMuted} />
+                  <Text style={s.receiptStateText}>{t('receiptLoadFailed')}</Text>
+                  <TouchableOpacity
+                    style={s.receiptRetryBtn}
+                    onPress={() => receiptRecord && loadReceipt(receiptRecord)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={s.receiptRetryBtnText}>{t('retry')}</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : receiptUrl ? (
+                <TouchableOpacity onPress={() => setReceiptZoom(true)} activeOpacity={0.85}>
+                  <Image
+                    source={{ uri: receiptUrl }}
+                    style={s.receiptImage}
+                    resizeMode="contain"
+                    accessible={true}
+                    accessibilityLabel="Foto struk transaksi, tap untuk memperbesar"
+                  />
+                  <Text style={{ textAlign: 'center', fontSize: 11, color: Colors.textMuted, marginTop: 4 }}>{t('labelTapZoom')}</Text>
+                </TouchableOpacity>
+              ) : null}
             </Animated.View>
 
             {/* Receipt Zoom Modal */}
-            <Modal visible={receiptZoom} transparent animationType="fade" onRequestClose={() => setReceiptZoom(false)}>
+            <Modal visible={receiptZoom && Boolean(receiptUrl)} transparent animationType="fade" onRequestClose={() => setReceiptZoom(false)}>
               <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', justifyContent: 'center', alignItems: 'center' }} onPress={() => setReceiptZoom(false)}>
                 <Image
-                  source={{ uri: tx.image_url }}
+                  source={{ uri: receiptUrl ?? undefined }}
                   style={{ width: Dimensions.get('window').width, height: Dimensions.get('window').height * 0.85 }}
                   resizeMode="contain"
                 />
@@ -690,6 +757,31 @@ const s = StyleSheet.create({
     width: '100%',
     height: 260,
     backgroundColor: Colors.borderLight,
+  },
+  receiptStateBox: {
+    height: 160,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 24,
+  },
+  receiptStateText: {
+    fontSize: 13,
+    color: Colors.textMuted,
+    textAlign: 'center',
+  },
+  receiptRetryBtn: {
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+  },
+  receiptRetryBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primary,
   },
 
   // Action Buttons

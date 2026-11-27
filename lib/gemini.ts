@@ -372,7 +372,7 @@ export async function scanTransactionImage(
     process.env.EXPO_PUBLIC_AI_BASE_URL ||
     process.env.EXPO_PUBLIC_AI_TAILSCALE_URL ||
     (typeof window !== 'undefined' && ((window as any).NINEROUTER_URL || (window as any).__AI_BASE_URL__)) ||
-    'http://127.0.0.1:20128/v1'
+    'http://127.0.0.1:20127/v1'
   ).replace(/\/+$/, '');
   const directKey =
     process.env.EXPO_PUBLIC_AI_API_KEY ||
