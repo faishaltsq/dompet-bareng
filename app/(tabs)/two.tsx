@@ -799,7 +799,7 @@ export default function SettingsScreen() {
         <View style={[s.desktopHeader, isTablet && s.desktopHeaderTablet]}>
           <View>
             <Text style={[s.desktopTitle, isTablet && s.desktopTitleTablet]}>{t('settingsTitle')}</Text>
-            {!isTablet && <Text style={s.desktopSubtitle}>Kelola profil, dompet keluarga, dan preferensi aplikasi</Text>}
+            {!isTablet && <Text style={s.desktopSubtitle}>{t('settingsSubtitle')}</Text>}
           </View>
 
           <View style={s.desktopActions}>
@@ -1151,7 +1151,7 @@ export default function SettingsScreen() {
 
               {/* Danger Zone */}
               <View style={[s.desktopCardBox, { borderColor: Colors.expenseSoft }]}>
-                <Text style={[s.desktopCardBoxTitle, { color: Colors.expense }]}>Zona Bahaya</Text>
+                <Text style={[s.desktopCardBoxTitle, { color: Colors.expense }]}>{t('dangerZone')}</Text>
                 {!isAdmin && (
                   <TouchableOpacity
                     style={[s.menuRow, { borderBottomWidth: 0 }]}

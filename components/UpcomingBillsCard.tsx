@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, Radius, Shadows } from '@/constants/theme';
 import { formatRupiah } from '@/lib/utils';
 import { type RecurringBill, classifyBill, computeDaysUntilDue } from '@/lib/billReminderEngine';
+import { useLanguage } from '@/context/LanguageContext';
 
 export interface UpcomingBillsCardProps {
   bills: RecurringBill[];
@@ -16,6 +17,7 @@ export default function UpcomingBillsCard({
   onPayAndRecord,
   onManageBills,
 }: UpcomingBillsCardProps) {
+  const { t } = useLanguage();
   if (!bills || bills.length === 0) {
     return null;
   }
@@ -27,7 +29,7 @@ export default function UpcomingBillsCard({
           <View style={styles.iconCircle}>
             <Ionicons name="calendar-outline" size={16} color={Colors.primary} />
           </View>
-          <Text style={styles.headerTitle}>Tagihan Terdekat</Text>
+          <Text style={styles.headerTitle}>{t('upcomingBills')}</Text>
           <View style={styles.countBadge}>
             <Text style={styles.countBadgeText}>{bills.length}</Text>
           </View>
@@ -71,7 +73,7 @@ export default function UpcomingBillsCard({
                 activeOpacity={0.8}
               >
                 <Ionicons name="checkmark-circle-outline" size={14} color="#FFFFFF" style={{ marginRight: 4 }} />
-                <Text style={styles.payBtnText}>Bayar & Catat</Text>
+                <Text style={styles.payBtnText}>{t('payAndRecord')}</Text>
               </TouchableOpacity>
             </View>
           );

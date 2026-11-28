@@ -571,6 +571,7 @@ export default function AddTransactionModal() {
                 amount: scanResult.amount,
                 merchant: scanResult.description || '',
                 category: scanResult.category || category,
+                type,
                 date: new Date().toISOString().split('T')[0],
                 imageUri: receiptUri || undefined,
               }

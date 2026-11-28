@@ -15,7 +15,6 @@ import {
   type ScannedTransaction,
   type TransactionType,
   categoriesFor,
-  validateModelScanResult,
 } from './transactionInput.cjs';
 import { cleanOtterReply } from './otterQuery';
 
@@ -123,6 +122,31 @@ export async function isAIAvailable(): Promise<boolean> {
  * Parse teks natural language bahasa Indonesia ke objek transaksi terstruktur.
  * Contoh: "makan bakso 25rb" -> { type: "expense", amount: 25000, category: "Makanan", description: "..." }
  */
+/** Words the model uses for categories that are not in the app's list. */
+const LEGACY_CATEGORY_MAP: Array<[RegExp, string]> = [
+  [/makan|minum|kopi|resto|kuliner|food|drink/i, 'Makan & Minum'],
+  [/transport|bensin|ojek|ojol|parkir|taksi|fuel/i, 'Transportasi'],
+  [/belanja|grocer|market|pasar|shop/i, 'Belanja'],
+  [/tagihan|listrik|pln|air|pdam|wifi|internet|pulsa|kuota|cicilan|asuransi|bill/i, 'Tagihan'],
+  [/hiburan|film|nonton|game|konser|entertain|movie/i, 'Hiburan'],
+  [/kesehatan|obat|dokter|klinik|apotek|health|medic/i, 'Kesehatan'],
+  [/pendidikan|sekolah|kuliah|kursus|spp|educat|school/i, 'Pendidikan'],
+  [/gaji|salary|payroll|upah/i, 'Gaji'],
+  [/bonus|thr/i, 'Bonus'],
+  [/investasi|saham|reksa|crypto|kripto|deposit/i, 'Investasi'],
+  [/transfer|bisnis|omzet|jual/i, 'Transfer'],
+];
+
+/** Map the model's category wording onto this type's real category list. */
+function mapParsedCategory(raw: string, type: 'income' | 'expense'): string {
+  const known = categoriesFor(type);
+  const exact = known.find(c => c.toLowerCase() === raw.trim().toLowerCase());
+  if (exact) return exact;
+  const mapped = LEGACY_CATEGORY_MAP.find(([rx]) => rx.test(raw))?.[1];
+  if (mapped && known.includes(mapped)) return mapped;
+  return 'Lainnya';
+}
+
 export async function parseTransaction(text: string): Promise<ParsedTransaction> {
   const prompt = `Kamu adalah parser transaksi keuangan Indonesia. Ubah teks berikut menjadi JSON.
 
@@ -131,11 +155,13 @@ Teks: "${text}"
 Aturan ketat:
 - type: "expense" (pengeluaran) atau "income" (pemasukan)
 - amount: angka bulat integer dalam rupiah (25rb = 25000, 1.5jt = 1500000, 50k = 50000)
-- category: pilih salah satu dari: Makanan, Transport, Belanja, Tagihan, Kesehatan, Hiburan, Gaji, Bisnis, Transfer, Lainnya
+- category: WAJIB persis salah satu dari daftar ini:
+  pengeluaran: ${categoriesFor('expense').join(', ')}
+  pemasukan: ${categoriesFor('income').join(', ')}
 - description: deskripsi singkat dalam bahasa Indonesia
 
-Balas HANYA dengan JSON valid, tanpa markdown \`\`\`, tanpa teks lain:
-{"type":"expense","amount":25000,"category":"Makanan","description":"Makan bakso"}`;
+Balas HANYA dengan JSON valid, tanpa markdown, tanpa teks lain:
+{"type":"expense","amount":25000,"category":"Makan & Minum","description":"Makan bakso"}`;
 
   const raw = await callAI([{ role: 'user', content: prompt }]);
 
@@ -144,11 +170,11 @@ Balas HANYA dengan JSON valid, tanpa markdown \`\`\`, tanpa teks lain:
 
   try {
     const rawObj = JSON.parse(cleaned) as any;
-    
+
     // Normalisasi kunci dan nilai agar tahan terhadap variasi output LLM
     const rawType = String(rawObj.type || rawObj.tipe || 'expense').toLowerCase();
     const type: 'income' | 'expense' = (rawType === 'income' || rawType === 'pemasukan') ? 'income' : 'expense';
-    
+
     let amount = 0;
     const rawAmount = rawObj.amount ?? rawObj.nominal;
     if (typeof rawAmount === 'number') {
@@ -157,23 +183,12 @@ Balas HANYA dengan JSON valid, tanpa markdown \`\`\`, tanpa teks lain:
       amount = parseInt(rawAmount.replace(/[^0-9]/g, ''), 10) || 0;
     }
 
-    let category = String(rawObj.category || rawObj.kategori || 'Lainnya');
-    // Normalisasi kategori umum
-    const catLower = category.toLowerCase();
-    if (catLower.includes('makan') || catLower.includes('minum') || catLower.includes('kopi') || catLower.includes('restoran')) category = 'Makanan';
-    else if (catLower.includes('transport') || catLower.includes('bensin') || catLower.includes('ojek') || catLower.includes('taksi') || catLower.includes('parkir')) category = 'Transport';
-    else if (catLower.includes('belanja') || catLower.includes('mart') || catLower.includes('pasar')) category = 'Belanja';
-    else if (catLower.includes('tagihan') || catLower.includes('listrik') || catLower.includes('wifi') || catLower.includes('air')) category = 'Tagihan';
-    else if (catLower.includes('gaji') || catLower.includes('salary') || catLower.includes('upah')) category = 'Gaji';
-    else if (catLower.includes('bisnis') || catLower.includes('omzet') || catLower.includes('jual')) category = 'Bisnis';
-    else if (catLower.includes('hiburan') || catLower.includes('film') || catLower.includes('game')) category = 'Hiburan';
-    else if (catLower.includes('sehat') || catLower.includes('obat') || catLower.includes('dokter')) category = 'Kesehatan';
-
-    const description = String(rawObj.description || rawObj.deskripsi || text);
-
     if (amount <= 0) {
       throw new Error('Nominal transaksi tidak valid');
     }
+
+    const category = mapParsedCategory(String(rawObj.category || rawObj.kategori || ''), type);
+    const description = String(rawObj.description || rawObj.deskripsi || text);
 
     return { type, amount, category, description };
   } catch (err: any) {
@@ -285,70 +300,10 @@ export async function scanTransactionImage(
     }
   }
 
-  // Direct AI vision fallback (active when proxy fails on web dev/localhost or upstream unreachable)
-  const directUrl = (
-    process.env.EXPO_PUBLIC_AI_BASE_URL ||
-    process.env.EXPO_PUBLIC_AI_TAILSCALE_URL ||
-    (typeof window !== 'undefined' && ((window as any).NINEROUTER_URL || (window as any).__AI_BASE_URL__)) ||
-    'http://127.0.0.1:20127/v1'
-  ).replace(/\/+$/, '');
-  const directKey =
-    process.env.EXPO_PUBLIC_AI_API_KEY ||
-    (typeof window !== 'undefined' && ((window as any).NINEROUTER_KEY || (window as any).__AI_API_KEY__)) ||
-    '';
-  const directModel = process.env.EXPO_PUBLIC_AI_MODEL || 'ag/gemini-3.8-flash-high';
-
-  if (directUrl && directKey && !signal?.aborted) {
-    try {
-      const prompt = buildScanPrompt(transactionType);
-      const endpoint = `${directUrl}/chat/completions`;
-      const directRes = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${directKey}`,
-        },
-        body: JSON.stringify({
-          model: directModel,
-          stream: false,
-          max_tokens: 512,
-          messages: [
-            { role: 'system', content: prompt },
-            {
-              role: 'user',
-              content: [
-                { type: 'text', text: 'Baca total transaksi dari gambar ini.' },
-                { type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.base64}` } },
-              ],
-            },
-          ],
-        }),
-      });
-
-      if (directRes.ok) {
-        const directData = await directRes.json();
-        const content = directData?.choices?.[0]?.message?.content || '';
-        const cleaned = content.replace(/```json/gi, '').replace(/```/g, '').trim();
-        const parsed = JSON.parse(cleaned);
-
-        if (parsed && parsed.status === 'recognized' && parsed.currency && parsed.currency !== 'IDR' && typeof parsed.amount === 'number') {
-          const orig = parsed.currency;
-          parsed.description = `${parsed.description || ''} (${orig} ${parsed.amount})`.trim();
-          parsed.currency = 'IDR';
-        }
-
-        const validated = validateModelScanResult(parsed, transactionType);
-        if (validated.status === 'recognized') {
-          return validated.transaction;
-        }
-        throw new Error(validated.reason || 'unrecognized');
-      }
-    } catch (fallbackErr: any) {
-      if (signal?.aborted || fallbackErr?.name === 'AbortError') throw fallbackErr;
-      console.warn('[scanTransactionImage] direct fallback error:', fallbackErr?.message || fallbackErr);
-    }
-  }
-
+  // No client-side AI fallback. Any EXPO_PUBLIC_* key is inlined into the shipped
+  // bundle by babel-preset-expo, so a direct call would publish the secret (one tunnel
+  // key and host already leaked this way in the web bundle). The proxy is the only path;
+  // its own error is reported when it fails.
   throw proxyError || new Error('Scan failed');
 }
 

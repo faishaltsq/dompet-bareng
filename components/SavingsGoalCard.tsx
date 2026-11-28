@@ -5,6 +5,7 @@ import { Colors, Radius, Shadows } from '@/constants/theme';
 import { formatRupiah } from '@/lib/utils';
 import { type SavingsGoal, calculateGoalProgress } from '@/lib/envelopeAccounting';
 import { AnimatedProgressBar } from '@/components/Animated';
+import { useLanguage } from '@/context/LanguageContext';
 
 export interface SavingsGoalCardProps {
   goals: SavingsGoal[];
@@ -17,6 +18,7 @@ export default function SavingsGoalCard({
   onAddGoal,
   onContribute,
 }: SavingsGoalCardProps) {
+  const { t } = useLanguage();
   if (!goals || goals.length === 0) {
     return null;
   }
@@ -33,7 +35,7 @@ export default function SavingsGoalCard({
           <View style={styles.iconCircle}>
             <Ionicons name="flag-outline" size={16} color={Colors.primary} />
           </View>
-          <Text style={styles.headerTitle}>Target Tabungan</Text>
+          <Text style={styles.headerTitle}>{t('savingsTarget')}</Text>
           <View style={styles.countBadge}>
             <Text style={styles.countBadgeText}>{activeGoals.length}</Text>
           </View>

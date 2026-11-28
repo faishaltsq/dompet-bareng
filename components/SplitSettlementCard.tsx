@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, Radius, Shadows } from '@/constants/theme';
 import { formatRupiah } from '@/lib/utils';
 import { type SettlementTransfer } from '@/lib/debtSimplifier';
+import { useLanguage } from '@/context/LanguageContext';
 
 export interface SplitSettlementCardProps {
   transfers: SettlementTransfer[];
@@ -14,6 +15,7 @@ export default function SplitSettlementCard({
   transfers,
   onSettleUp,
 }: SplitSettlementCardProps) {
+  const { t } = useLanguage();
   if (!transfers || transfers.length === 0) {
     return null;
   }
@@ -25,7 +27,7 @@ export default function SplitSettlementCard({
           <View style={styles.iconCircle}>
             <Ionicons name="git-pull-request-outline" size={16} color={Colors.primary} />
           </View>
-          <Text style={styles.headerTitle}>Penyelesaian Patungan</Text>
+          <Text style={styles.headerTitle}>{t('splitSettlement')}</Text>
         </View>
         <View style={styles.countBadge}>
           <Text style={styles.countBadgeText}>{transfers.length} Transaksi</Text>

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, Radius, Shadows } from '@/constants/theme';
 import { formatRupiah } from '@/lib/utils';
 import { AnimatedFinanceAmount } from '@/components/Animated';
+import { useLanguage } from '@/context/LanguageContext';
 
 export interface FinancialHeroCardProps {
   totalBalance: number;
@@ -24,6 +25,7 @@ export default function FinancialHeroCard({
   role,
   onSwitchWallet,
 }: FinancialHeroCardProps) {
+  const { t } = useLanguage();
   return (
     <View style={styles.card}>
       <View style={styles.topRow}>
@@ -47,7 +49,7 @@ export default function FinancialHeroCard({
       </View>
 
       <View style={styles.mainBalanceWrap}>
-        <Text style={styles.mainBalanceLabel}>Saldo Siap Pakai</Text>
+        <Text style={styles.mainBalanceLabel}>{t('heroReadyBalance')}</Text>
         <AnimatedFinanceAmount
           value={freeToSpend}
           style={[styles.mainBalanceAmount, isOverallocated && styles.textDanger]}
@@ -58,14 +60,14 @@ export default function FinancialHeroCard({
 
       <View style={styles.subBalancesRow}>
         <View style={styles.subCol}>
-          <Text style={styles.subLabel}>Total Kas</Text>
+          <Text style={styles.subLabel}>{t('heroTotalCash')}</Text>
           <Text style={styles.subAmount}>{formatRupiah(totalBalance)}</Text>
         </View>
 
         <View style={styles.verticalDivider} />
 
         <View style={styles.subCol}>
-          <Text style={styles.subLabel}>Terkunci di Goals</Text>
+          <Text style={styles.subLabel}>{t('lockedInGoals')}</Text>
           <Text style={styles.subAmount}>{formatRupiah(reservedInGoals)}</Text>
         </View>
       </View>
@@ -74,7 +76,7 @@ export default function FinancialHeroCard({
         <View style={styles.warningBanner}>
           <Ionicons name="alert-circle" size={14} color={Colors.expense} />
           <Text style={styles.warningText}>
-            Alokasi goals melebihi total kas dompet saat ini!
+            {t('goalsOverAllocated')}
           </Text>
         </View>
       )}

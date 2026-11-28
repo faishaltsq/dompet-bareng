@@ -108,9 +108,9 @@ export default function TransactionDetailScreen() {
         <StatusBar style="dark" />
         <View style={s.notFoundBox}>
           <Ionicons name="search-outline" size={48} color={Colors.textMuted} />
-          <Text style={s.notFoundText}>Transaksi tidak ditemukan.</Text>
+          <Text style={s.notFoundText}>{t('txNotFound')}</Text>
           <TouchableOpacity style={s.backBtnFallback} onPress={() => router.back()}>
-            <Text style={s.backBtnFallbackText}>Kembali</Text>
+            <Text style={s.backBtnFallbackText}>{t('backAction')}</Text>
           </TouchableOpacity>
         </View>
       </View>

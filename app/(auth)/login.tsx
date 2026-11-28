@@ -57,7 +57,7 @@ export default function LoginScreen() {
             resizeMode="contain"
           />
         </View>
-        <Text style={s.title}>Dompet Bareng</Text>
+        <Text style={s.title}>{t('loginBrand')}</Text>
         <Text style={s.subtitle}>{t('loginSubtitle')}</Text>
       </View>
 
@@ -77,7 +77,7 @@ export default function LoginScreen() {
           ) : (
             <>
               <Text style={s.googleIcon}>G</Text>
-              <Text style={s.googleText}>Masuk dengan Google</Text>
+              <Text style={s.googleText}>{t('loginWithGoogle')}</Text>
             </>
           )}
         </TouchableOpacity>

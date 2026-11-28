@@ -88,42 +88,19 @@ describe('scanTransactionImage client helper', () => {
 
     await expect(scanPromise).rejects.toThrow();
   });
-  it('falls back to direct vision endpoint when proxy is unreachable and AI key is present', async () => {
+  it('never calls an AI endpoint directly, even with EXPO_PUBLIC_AI_* set', async () => {
+    // A direct fallback would ship the key inside the bundle: one tunnel key and host
+    // were published in the web build that way. The proxy is the only path.
     vi.stubEnv('EXPO_PUBLIC_AI_BASE_URL', 'http://127.0.0.1:20127/v1');
     vi.stubEnv('EXPO_PUBLIC_AI_API_KEY', 'synthetic-direct-key');
 
     const inspected = inspectReceiptImage(VALID_PNG_BASE64);
-    const fetchSpy = vi.fn().mockImplementation((url) => {
-      if (String(url).includes('/api/ai-chat')) {
-        return Promise.reject(new Error('Connection refused'));
-      }
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  status: 'recognized',
-                  currency: 'USD',
-                  amount: 5200,
-                  category: 'Tagihan',
-                  description: 'Website Design',
-                }),
-              },
-            },
-          ],
-        }),
-      });
-    });
+    const fetchSpy = vi.fn().mockRejectedValue(new Error('Connection refused'));
     vi.stubGlobal('fetch', fetchSpy);
 
-    const result = await scanTransactionImage(inspected, 'expense');
-    expect(result).toEqual({
-      amount: 5200,
-      category: 'Tagihan',
-      description: 'Website Design (USD 5200)',
-    });
+    await expect(scanTransactionImage(inspected, 'expense')).rejects.toThrow();
+    const urls = fetchSpy.mock.calls.map(c => String(c[0]));
+    expect(urls.every(u => u.includes('/api/ai-chat'))).toBe(true);
+    expect(urls.some(u => u.includes('20127'))).toBe(false);
   });
 });

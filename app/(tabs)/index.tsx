@@ -409,9 +409,22 @@ export default function HomeScreen() {
   );
   const hasBudget = totalBudget > 0;
 
-  // Progres anggaran nyata bulanan: total pengeluaran bulan ini / total anggaran (0-100)
+  // Spend that is actually covered by a budget row. Unbudgeted categories are not
+  // "over budget" -- comparing all spending against a partial budget showed 485% while
+  // Statistik showed 120% for the same month.
+  const budgetedExpense = useMemo(() => {
+    if (!hasBudget) return 0;
+    const categories = new Set(budgets.map(b => b.category));
+    return transactions
+      .filter(t => t.workspace_id === activeWorkspace?.id && t.type === 'expense'
+        && categories.has(t.category) && isDateInPeriod(t.transaction_date, 'month', new Date()))
+      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+  }, [transactions, budgets, hasBudget, activeWorkspace?.id]);
+
+  // Real monthly budget progress. Unclamped: going past the limit must stay visible
+  // (the bar itself is capped in AnimatedProgressBar).
   const budgetProgressPercent = hasBudget
-    ? Math.min(Math.round((currentMonthExpense / totalBudget) * 100), 100)
+    ? Math.round((budgetedExpense / totalBudget) * 100)
     : 0;
 
   // Nilai yang ditampilkan di hero card: anggaran nyata bila ada, jika tidak rasio pengeluaran
@@ -639,14 +652,14 @@ export default function HomeScreen() {
               </View>
             </View>
             <AnimatedProgressBar
-              progress={heroGaugeValue}
+              progress={Math.min(heroGaugeValue, 100)}
               color={heroGaugeBarColor}
               trackColor="rgba(63,29,18,0.3)"
               height={10}
             />
             {hasBudget && (
               <Text style={s.budgetFootnote}>
-                {formatRupiah(currentMonthExpense)} / {formatRupiah(totalBudget)}
+                {formatRupiah(budgetedExpense)} / {formatRupiah(totalBudget)}
               </Text>
             )}
           </View>
@@ -654,13 +667,13 @@ export default function HomeScreen() {
           {savingsGoals.length > 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', backgroundColor: 'rgba(0,0,0,0.18)', borderRadius: Radius.md, paddingHorizontal: 12, paddingVertical: 8, marginTop: 12 }}>
               <View>
-                <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.75)' }}>Siap Pakai</Text>
+                <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.75)' }}>{t('readyToSpend')}</Text>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: envelope.isOverallocated ? '#FCA5A5' : '#FFFFFF' }}>
                   {formatRupiah(envelope.freeToSpend)}
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.75)' }}>Terkunci di Goals</Text>
+                <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.75)' }}>{t('lockedInGoals')}</Text>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>
                   {formatRupiah(envelope.reservedInGoals)}
                 </Text>
@@ -698,7 +711,7 @@ export default function HomeScreen() {
             <View style={[s.quickActionIcon, { backgroundColor: Colors.savingsSoft }]}>
               <Ionicons name="download-outline" size={20} color={Colors.savingsText} />
             </View>
-            <Text style={s.quickActionLabel}>Export CSV</Text>
+            <Text style={s.quickActionLabel}>{t('exportCsvLabel')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={s.quickActionBtn}
@@ -909,7 +922,7 @@ export default function HomeScreen() {
             </Text>
             {!isTablet && (
               <Text style={s.desktopGreetingSub}>
-                Kelola keuangan rumah tanggamu bersama-sama dengan mudah
+                {t('homeSubtitle')}
               </Text>
             )}
           </View>
@@ -922,7 +935,7 @@ export default function HomeScreen() {
               activeOpacity={0.8}
             >
               <Ionicons name="wallet-outline" size={isTablet ? 13 : 16} color={Colors.primaryDark} />
-              <Text style={[s.desktopPillPrefix, isTablet && s.desktopPillPrefixTablet]}>Dompet:</Text>
+              <Text style={[s.desktopPillPrefix, isTablet && s.desktopPillPrefixTablet]}>{t('walletLabel')}:</Text>
               <Text style={[s.desktopPillText, isTablet && s.desktopPillTextTablet]} numberOfLines={1}>
                 {activeWorkspace?.name || 'Utama'}
               </Text>
@@ -1270,7 +1283,7 @@ export default function HomeScreen() {
               <View style={s.desktopSideCard}>
                 <View style={s.desktopSideCardHeader}>
                   <Ionicons name="home-outline" size={18} color={Colors.primaryDark} />
-                  <Text style={s.desktopSideCardTitle}>Dompet Keluarga</Text>
+                  <Text style={s.desktopSideCardTitle}>{t('familyWallet')}</Text>
                 </View>
                 <Text style={s.desktopWsName}>{activeWorkspace?.name || 'Dompet Bareng'}</Text>
                 <Text style={s.desktopWsRole}>
@@ -1304,37 +1317,37 @@ export default function HomeScreen() {
               <View style={s.desktopSideCard}>
                 <View style={s.desktopSideCardHeader}>
                   <Ionicons name="pie-chart-outline" size={18} color={Colors.primaryDark} />
-                  <Text style={s.desktopSideCardTitle}>Progres Anggaran Bulan Ini</Text>
+                  <Text style={s.desktopSideCardTitle}>{t('budgetProgressTitle')}</Text>
                 </View>
                 {hasBudget ? (
                   <View style={{ marginVertical: 10 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
                       <Text style={{ fontSize: 13, color: Colors.textSecondary, fontWeight: '600' }}>
-                        Status: {budgetProgressPercent > 90 ? 'Perhatian!' : budgetProgressPercent > 70 ? 'Waspada' : 'Aman'}
+                        {t('budgetStatusLabel')}: {budgetProgressPercent > 90 ? t('budgetStatusCareful') : budgetProgressPercent > 70 ? t('budgetStatusWatch') : t('budgetStatusSafe')}
                       </Text>
                       <Text style={{ fontSize: 14, fontWeight: '800', color: budgetProgressPercent > 90 ? Colors.expense : Colors.income }}>
                         {budgetProgressPercent}%
                       </Text>
                     </View>
                     <AnimatedProgressBar
-                      progress={budgetProgressPercent}
+                      progress={Math.min(budgetProgressPercent, 100)}
                       color={budgetProgressPercent > 90 ? Colors.expense : budgetProgressPercent > 75 ? Colors.warning : Colors.income}
                       height={8}
                     />
                     <Text style={{ fontSize: 11, color: Colors.textMuted, fontWeight: '600', marginTop: 6 }}>
-                      {formatRupiah(currentMonthExpense)} terpakai dari {formatRupiah(totalBudget)}
+                      {t('budgetUsed')} {formatRupiah(budgetedExpense)} / {formatRupiah(totalBudget)} ({t('budgetedOnly')})
                     </Text>
                     <Text style={[s.desktopBudgetNote, { marginTop: 8 }]}>
                       {budgetProgressPercent > 90
-                        ? 'Pengeluaran hampir menyentuh batas anggaran. Tinjau kembali pos belanja.'
-                        : 'Pengeluaran masih dalam batas anggaran bulan ini. Pertahankan pola hemat keluarga!'}
+                        ? t('budgetOverNote')
+                        : t('budgetSafeNote')}
                     </Text>
                     <TouchableOpacity
                       style={s.desktopManageBudgetBtn}
                       onPress={() => router.push('/(tabs)/statistics')}
                       activeOpacity={0.8}
                     >
-                      <Text style={s.desktopManageBudgetBtnText}>Kelola Anggaran</Text>
+                      <Text style={s.desktopManageBudgetBtnText}>{t('budgetManage')}</Text>
                       <Ionicons name="chevron-forward" size={13} color={Colors.primaryDark} />
                     </TouchableOpacity>
                   </View>
@@ -1343,12 +1356,12 @@ export default function HomeScreen() {
                     <View style={s.desktopEmptyBudgetIconWrap}>
                       <Ionicons name="pie-chart-outline" size={24} color={Colors.primaryDark} />
                     </View>
-                    <Text style={s.desktopEmptyBudgetTitle}>Belum Ada Anggaran</Text>
+                    <Text style={s.desktopEmptyBudgetTitle}>{t('budgetNoBudgetTitle')}</Text>
                     <Text style={s.desktopEmptyBudgetDesc}>
-                      Batas anggaran bulanan belum diatur. Pasang batas agar pengeluaran keluarga lebih terencana.
+                      {t('budgetNoBudgetDesc')}
                     </Text>
                     <Text style={s.desktopEmptyBudgetFootnote}>
-                      Pengeluaran bulan ini: {formatRupiah(currentMonthExpense)}
+                      {t('spendThisMonth')}: {formatRupiah(currentMonthExpense)}
                     </Text>
                     <TouchableOpacity
                       style={s.desktopSetBudgetBtn}
@@ -1356,7 +1369,7 @@ export default function HomeScreen() {
                       activeOpacity={0.8}
                     >
                       <Ionicons name="add-circle-outline" size={15} color="#FFFFFF" />
-                      <Text style={s.desktopSetBudgetBtnText}>Atur Batas Anggaran</Text>
+                      <Text style={s.desktopSetBudgetBtnText}>{t('budgetSetLimit')}</Text>
                     </TouchableOpacity>
                   </View>
                 )}
@@ -1391,7 +1404,7 @@ export default function HomeScreen() {
                     size="md"
                   />
                 </View>
-                <Text style={s.desktopOtterTitle}>Catatan Sahabat Otter</Text>
+                <Text style={s.desktopOtterTitle}>{t('otterFriendNote')}</Text>
                 <Text style={s.desktopOtterText}>
                   "Keuangan yang tercatat rapi membawa ketenangan dalam rumah tangga. Jangan lupa cek statistik berkala!"
                 </Text>
@@ -1400,7 +1413,7 @@ export default function HomeScreen() {
                   onPress={() => router.push('/(tabs)/statistics')}
                   activeOpacity={0.8}
                 >
-                  <Text style={s.desktopOtterBtnText}>Lihat Analisis Lengkap</Text>
+                  <Text style={s.desktopOtterBtnText}>{t('seeFullAnalysis')}</Text>
                   <Ionicons name="arrow-forward" size={13} color="#FFFFFF" />
                 </TouchableOpacity>
               </View>

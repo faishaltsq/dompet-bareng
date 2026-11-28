@@ -473,7 +473,7 @@ export default function StatisticsScreen() {
         <View style={[s.desktopHeader, isTablet && s.desktopHeaderTablet]}>
           <View>
             <Text style={[s.desktopTitle, isTablet && s.desktopTitleTablet]}>{t('statsTitle')}</Text>
-            {!isTablet && <Text style={s.desktopSubtitle}>Lihat pola dan tren pengeluaran keluarga</Text>}
+            {!isTablet && <Text style={s.desktopSubtitle}>{t('statsSubtitle')}</Text>}
           </View>
 
           <View style={s.desktopActions}>
@@ -576,7 +576,7 @@ export default function StatisticsScreen() {
 
               {/* Comparative bars */}
               <View style={s.desktopCardBox}>
-                <Text style={s.desktopCardBoxTitle}>Rasio Pemasukan vs Pengeluaran</Text>
+                <Text style={s.desktopCardBoxTitle}>{t('ratioTitle')}</Text>
                 <View style={s.comparativeBarsWrap}>
                   <View style={s.barHeaderRow}>
                     <View style={s.barLabelGroup}>
@@ -722,7 +722,7 @@ export default function StatisticsScreen() {
                   <View style={s.budgetHeaderRow}>
                     <View>
                       <Text style={s.budgetSectionTitle}>{t('categoryBudgetLimits')}</Text>
-                      <Text style={s.budgetSectionSubtitle}>Target & batasan belanja bulanan</Text>
+                      <Text style={s.budgetSectionSubtitle}>{t('budgetSectionSub')}</Text>
                     </View>
                     {isAdmin && (
                       <TouchableOpacity
@@ -802,7 +802,7 @@ export default function StatisticsScreen() {
                     size="md"
                   />
                 </View>
-                <Text style={s.desktopOtterTitle}>Evaluasi Finansial Otter</Text>
+                <Text style={s.desktopOtterTitle}>{t('otterEvaluation')}</Text>
                 <Text style={s.desktopOtterText}>
                   {balance > 0
                     ? '"Hebat! Keuangan bulan ini surplus. Pertahankan kebiasaan menabung keluarga ya!"'
@@ -901,7 +901,7 @@ export default function StatisticsScreen() {
               <View style={s.insightCard}>
                 <View style={s.insightHeader}>
                   <Ionicons name="bulb-outline" size={18} color={Colors.warning} />
-                  <Text style={s.insightTitle}>Insight Pengeluaran</Text>
+                  <Text style={s.insightTitle}>{t('spendingInsight')}</Text>
                 </View>
                 {actionableInsights.slice(0, 2).map((ins) => (
                   <View key={ins.id} style={s.insightItem}>

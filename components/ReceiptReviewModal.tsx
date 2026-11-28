@@ -10,10 +10,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Radius, Shadows } from '@/constants/theme';
+import { receiptCategoryOptions, receiptCategorySelection } from '@/lib/receiptCategories';
 import { Ionicons } from '@expo/vector-icons';
 import KeyboardAwareScrollView from '@/components/KeyboardAwareScrollView';
 import { useKeyboardFrame } from '@/hooks/useKeyboardFrame';
 import { keyboardOverlap, sheetMaxHeight } from '@/lib/keyboardLayout';
+import { useLanguage } from '@/context/LanguageContext';
 
 export interface ScannedReceiptData {
   amount: number;
@@ -21,6 +23,8 @@ export interface ScannedReceiptData {
   category?: string;
   date?: string;
   imageUri?: string;
+  /** Expense or income: decides which category chips are offered. */
+  type?: 'expense' | 'income';
 }
 
 export interface ReceiptReviewModalProps {
@@ -36,9 +40,10 @@ export default function ReceiptReviewModal({
   onClose,
   onConfirm,
 }: ReceiptReviewModalProps) {
+  const { t } = useLanguage();
   const [amountStr, setAmountStr] = useState('');
   const [merchant, setMerchant] = useState('');
-  const [category, setCategory] = useState('Lainnya');
+  const [category, setCategory] = useState<string>(receiptCategorySelection('expense'));
   const [date, setDate] = useState('');
   const keyboard = useKeyboardFrame();
   const insets = useSafeAreaInsets();
@@ -48,10 +53,12 @@ export default function ReceiptReviewModal({
     if (data) {
       setAmountStr(data.amount ? String(data.amount) : '');
       setMerchant(data.merchant || '');
-      setCategory(data.category || 'Makanan & Minuman');
+      setCategory(receiptCategorySelection(data?.type, data?.category));
       setDate(data.date || new Date().toISOString().split('T')[0]);
     }
   }, [data]);
+
+  const categoryOptions = receiptCategoryOptions(data?.type ?? 'expense');
 
   if (!visible || !data) return null;
 
@@ -97,7 +104,7 @@ export default function ReceiptReviewModal({
           <View style={styles.header}>
             <View style={styles.headerTitleWrap}>
               <Ionicons name="receipt-outline" size={20} color={Colors.primary} />
-              <Text style={styles.headerTitle}>Review Hasil Scan Struk</Text>
+              <Text style={styles.headerTitle}>{t('receiptReviewTitle')}</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={20} color={Colors.textMuted} />
@@ -106,10 +113,10 @@ export default function ReceiptReviewModal({
 
           <KeyboardAwareScrollView style={styles.body}>
             <Text style={styles.helperText}>
-              Periksa dan koreksi data struk sebelum disimpan ke dompet bersama.
+              {t('receiptReviewSub')}
             </Text>
 
-            <Text style={styles.label}>Nominal (Rp)</Text>
+            <Text style={styles.label}>{t('receiptAmount')}</Text>
             <TextInput
               style={styles.input}
               value={amountStr}
@@ -118,23 +125,36 @@ export default function ReceiptReviewModal({
               placeholder="0"
             />
 
-            <Text style={styles.label}>Nama Merchant / Deskripsi</Text>
+            <Text style={styles.label}>{t('receiptMerchant')}</Text>
             <TextInput
               style={styles.input}
               value={merchant}
               onChangeText={setMerchant}
-              placeholder="Contoh: Superindo, Kopi Kenangan"
+              placeholder={t('receiptPlaceholder')}
             />
 
-            <Text style={styles.label}>Kategori</Text>
-            <TextInput
-              style={styles.input}
-              value={category}
-              onChangeText={setCategory}
-              placeholder="Kategori transaksi"
-            />
+            <Text style={styles.label}>{t('receiptCategory')}</Text>
+            {/* Chips, not free text: a typed category the app does not know silently
+                drops out of budgets, reports and filters. */}
+            <View style={styles.chipsWrap}>
+              {categoryOptions.map(option => {
+                const active = option === category;
+                return (
+                  <TouchableOpacity
+                    key={option}
+                    style={[styles.chip, active && styles.chipActive]}
+                    onPress={() => setCategory(option)}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{option}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
-            <Text style={styles.label}>Tanggal Transaksi</Text>
+            <Text style={styles.label}>{t('receiptDate')}</Text>
             <TextInput
               style={styles.input}
               value={date}
@@ -145,10 +165,10 @@ export default function ReceiptReviewModal({
 
           <View style={styles.actions}>
             <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-              <Text style={styles.cancelBtnText}>Batal</Text>
+              <Text style={styles.cancelBtnText}>{t('cancel')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.confirmBtn} onPress={handleSave}>
-              <Text style={styles.confirmBtnText}>Simpan Transaksi</Text>
+              <Text style={styles.confirmBtnText}>{t('receiptSave')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -214,6 +234,31 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     ...Shadows.inset,
   },
+  chipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 4,
+  },
+  chip: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.full,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    ...Shadows.cardSm,
+  },
+  chipActive: {
+    backgroundColor: Colors.primary,
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  chipTextActive: {
+    color: Colors.textOnPrimary,
+  },
+
   actions: {
     flexDirection: 'row',
     gap: 12,
