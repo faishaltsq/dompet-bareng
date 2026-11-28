@@ -36,8 +36,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { parseTransaction, chatWithContext, isAIAvailable, ParsedTransaction } from '@/lib/gemini';
-import { formatRupiah, getCategoryMeta } from '@/lib/utils';
+import { parseTransaction, askOtter, isAIAvailable, ParsedTransaction } from '@/lib/gemini';
+import { formatRupiah } from '@/lib/utils';
 import { Colors, Shadows, Radius } from '@/constants/theme';
 import { useKeyboardFrame } from '@/hooks/useKeyboardFrame';
 import { keyboardOverlap } from '@/lib/keyboardLayout';
@@ -50,10 +50,32 @@ import {
   CompanionState,
   FinancialSnapshot,
   MascotMood,
-  QuickChipId,
+  isTemplateChip,
   getFallbackChipResponse,
   getFallbackFreeResponse,
 } from '@/lib/companion';
+import {
+  answerFromFacts,
+  balanceOf,
+  buildFacts,
+  descriptionVocabulary,
+  buildOtterSystemPrompt,
+  classifyMessage,
+  coversRange,
+  formatFactsForPrompt,
+  memberLabel,
+  neededRange,
+  parseQuestion,
+  suggestFollowUps,
+  ALL_TIME_START,
+  type OtterChip,
+  type OtterData,
+  type OtterFacts,
+  type OtterPlan,
+  type OtterTx,
+} from '@/lib/otterQuery';
+import { fetchOtterExtras, fetchTransactionsInRange, type OtterExtras } from '@/lib/otterData';
+import { categoriesFor } from '@/lib/transactionInput.cjs';
 
 const MASCOT_SIZE = 54;
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -62,7 +84,7 @@ export function MascotOverlay() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const { activeWorkspace, transactions, summary, budgets } = useWorkspace();
+  const { activeWorkspace, transactions, summary, budgets, hasMoreTx } = useWorkspace();
   const { t, language } = useLanguage();
 
   const snap: FinancialSnapshot = useMemo(() => {
@@ -113,6 +135,25 @@ export function MascotOverlay() {
 
   const isMountedRef = useRef(true);
   const inFlightRef = useRef(false);
+  // Conversation memory for follow-ups ("kalau bulan lalu?") and a short cache of
+  // bills/goals/budgets so a burst of questions costs one round of reads.
+  const [followUps, setFollowUps] = useState<OtterChip[]>([]);
+  const lastPlanRef = useRef<OtterPlan | null>(null);
+  const extrasRef = useRef<{ wsId: string; at: number; data: OtterExtras } | null>(null);
+
+  const resetConversation = () => {
+    lastPlanRef.current = null;
+    setFollowUps([]);
+    setChatHistory([]);
+    setLastUserPrompt(null);
+  };
+
+  useEffect(() => {
+    lastPlanRef.current = null;
+    extrasRef.current = null;
+    setFollowUps([]);
+    setChatHistory([]);
+  }, [activeWorkspace?.id]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -341,8 +382,61 @@ export function MascotOverlay() {
     transform: [{ scale: moodScale.value }, { rotate: `${moodRotate.value}deg` }],
   }));
 
+  const walletTransactions = useMemo(
+    () => transactions.filter(tx => !activeWorkspace || tx.workspace_id === activeWorkspace.id),
+    [transactions, activeWorkspace],
+  );
+  const knownCategories = useMemo(
+    () => [...new Set([...categoriesFor('expense'), ...categoriesFor('income'), ...walletTransactions.map(tx => tx.category)])],
+    [walletTransactions],
+  );
+  const memberNames = useMemo(
+    () => [...new Set(walletTransactions.map(tx => memberLabel(tx, language)))],
+    [walletTransactions, language],
+  );
+  const vocabulary = useMemo(() => descriptionVocabulary(walletTransactions), [walletTransactions]);
+
+  /** Everything Otter needs for one question; older periods are read from Supabase on demand. */
+  const loadOtterData = async (plan: OtterPlan, now: Date): Promise<OtterData> => {
+    const range = neededRange(plan, now);
+    let rows: OtterTx[] = walletTransactions;
+    let complete = true;
+    if (activeWorkspace && !coversRange(walletTransactions, hasMoreTx, range.start)) {
+      try {
+        const fetched = await fetchTransactionsInRange(activeWorkspace.id, range.start, range.end);
+        rows = fetched.rows;
+        complete = fetched.complete;
+      } catch {
+        complete = false;
+      }
+    }
+    let extras = extrasRef.current;
+    if (activeWorkspace && (!extras || extras.wsId !== activeWorkspace.id || Date.now() - extras.at > 60000)) {
+      try {
+        extras = { wsId: activeWorkspace.id, at: Date.now(), data: await fetchOtterExtras(activeWorkspace.id, now) };
+        extrasRef.current = extras;
+      } catch {
+        // Bills/goals are optional context; answer with what is loaded.
+      }
+    }
+    const walletBalance = !hasMoreTx
+      ? summary.balance
+      : complete && range.start <= ALL_TIME_START
+        ? balanceOf(rows)
+        : undefined;
+    return {
+      transactions: rows,
+      budgets: extras?.data.budgets.length ? extras.data.budgets : budgets,
+      bills: extras?.data.bills ?? [],
+      goals: extras?.data.goals ?? [],
+      walletBalance,
+      now,
+      complete,
+    };
+  };
+
   // AI Chat & Quick Chips Handler
-  const triggerAi = async (promptText: string, chipId?: QuickChipId) => {
+  const triggerAi = async (promptText: string, chipId?: string) => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     if (isMountedRef.current) {
@@ -351,49 +445,52 @@ export function MascotOverlay() {
       setParsedTx(null);
     }
 
+    let facts: OtterFacts | null = null;
+    let reply = '';
     try {
-      const txSummary = {
-        totalIncome: snap.income,
-        totalExpense: snap.expense,
-        balance: snap.balance,
-        byCategory: snap.byCategory,
-        count: snap.count,
-        otherWithDesc: snap.otherWithDesc,
-        otherNoDesc: snap.otherNoDesc,
-      };
+      const now = new Date();
+      const plan = parseQuestion(promptText, now, {
+        language,
+        categories: knownCategories,
+        members: memberNames,
+        previous: lastPlanRef.current,
+        vocabulary,
+      });
+      lastPlanRef.current = plan;
+      facts = buildFacts(plan, await loadOtterData(plan, now));
+      if (isMountedRef.current) setFollowUps(suggestFollowUps(plan));
 
-      const history = chatHistory.length > 0
-        ? chatHistory
-        : lastUserPrompt
-        ? [
-            { role: 'user' as const, content: lastUserPrompt },
-            { role: 'assistant' as const, content: speech },
-          ]
-        : [];
-
-      const reply = await chatWithContext(promptText, txSummary, history, language);
-      if (isMountedRef.current) {
-        setSpeech(reply);
-        setChatHistory(prev => [
-          ...prev.slice(-6), // keep last 6 turns to avoid bloat
-          { role: 'user', content: promptText },
-          { role: 'assistant', content: reply },
-        ]);
-      }
+      // Offline: answer at once from the computed facts instead of waiting on a dead endpoint.
+      if (aiOnline === false) throw new Error('ai offline');
+      reply = await askOtter(
+        promptText,
+        buildOtterSystemPrompt(formatFactsForPrompt(facts), language, facts.today),
+        chatHistory.slice(-6),
+      );
+      if (isMountedRef.current) setAiOnline(true);
     } catch (e: any) {
-      // AI gagal → fallback ke template
-      if (isMountedRef.current) {
-        setAiOnline(false);
-        const reply = chipId
-          ? getFallbackChipResponse(chipId, snap, companion.mood, language)
-          : getFallbackFreeResponse(promptText, snap, companion.mood, language);
-        setSpeech(reply);
+      if (isMountedRef.current && aiOnline !== false && facts && e?.message !== 'ai offline') setAiOnline(false);
+      try {
+        reply = facts && chipId !== 'roast'
+          ? answerFromFacts(facts)
+          : isTemplateChip(chipId)
+            ? getFallbackChipResponse(chipId, snap, companion.mood, language)
+            : getFallbackFreeResponse(promptText, snap, companion.mood, language);
+      } catch {
+        reply = getFallbackFreeResponse(promptText, snap, companion.mood, language);
       }
     } finally {
       inFlightRef.current = false;
-      if (isMountedRef.current) {
-        setLoading(false);
-      }
+      if (isMountedRef.current) setLoading(false);
+    }
+
+    if (isMountedRef.current && reply) {
+      setSpeech(reply);
+      setChatHistory(prev => [
+        ...prev.slice(-6), // keep the last turns only
+        { role: 'user', content: promptText },
+        { role: 'assistant', content: reply },
+      ]);
     }
   };
 
@@ -402,24 +499,24 @@ export function MascotOverlay() {
     if (!text || loading || inFlightRef.current) return;
     setInput('');
 
-    // Input mengandung nominal → coba parse transaksi dulu
-    const hasNumber = /\d/.test(text) || /\b(ribu|ratus|jt|rb|k)\b/i.test(text);
-    if (hasNumber) {
+    // Looks like a transaction to log ("kopi 25rb") → parse it; questions go to Otter.
+    if (classifyMessage(text) === 'record') {
       setLoading(true);
       try {
         const parsed = await parseTransaction(text);
         if (isMountedRef.current) {
           setParsedTx(parsed);
-          const meta = getCategoryMeta(parsed.category);
           setSpeech(
             `${t('mascotTxDetected')}\n${parsed.type === 'expense' ? t('expense') : t('income')} ${formatRupiah(parsed.amount)} untuk ${parsed.category}.\n\n${t('mascotPressToSave')}`
           );
           setLastUserPrompt(text);
+          setFollowUps([]);
           setLoading(false);
         }
         return;
       } catch {
-        // parse gagal → lanjut ke triggerAi
+        // Not a transaction after all → ask Otter.
+        if (isMountedRef.current) setLoading(false);
       }
     }
 
@@ -486,6 +583,7 @@ export function MascotOverlay() {
           onPress={() => {
             setTooltipText(null);
             setSpeech(companion.greeting);
+            resetConversation();
             setPanicStopped(true);
             setModalVisible(true);
           }}
@@ -589,7 +687,11 @@ export function MascotOverlay() {
                     <Text style={s.loadingText}>{t('mascotLoading')}</Text>
                   </View>
                 ) : (
-                  <Text style={s.speechText}>{speech}</Text>
+                  <Text style={s.speechText} selectable>{speech}</Text>
+                )}
+
+                {!lastUserPrompt && !loading && (
+                  <Text style={s.askHint}>{t('mascotAskHint')}</Text>
                 )}
 
                 {lastUserPrompt && (
@@ -622,21 +724,54 @@ export function MascotOverlay() {
                 </Animated.View>
               )}
 
+              {followUps.length > 0 && !loading && (
+                <View style={s.chipsWrap}>
+                  <Text style={s.chipsHeader}>{t('mascotFollowUp')}</Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={s.chipsRow}
+                  >
+                    {followUps.map(chip => (
+                      <TouchableOpacity
+                        key={chip.id}
+                        style={[s.chipBtn, s.chipBtnFollowUp]}
+                        onPress={() => triggerAi(chip.prompt, chip.id)}
+                        disabled={loading}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                      >
+                        <Ionicons name={chip.icon as keyof typeof Ionicons.glyphMap} size={14} color={Colors.primaryDark} />
+                        <Text style={[s.chipText, s.chipTextFollowUp]}>{chip.label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
+
               <View style={s.chipsWrap}>
                 <Text style={s.chipsHeader}>{t('mascotQuickAsk')}</Text>
-                <View style={s.chipsRow}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  contentContainerStyle={s.chipsRow}
+                >
                   {getQuickChips(language).map(chip => (
                     <TouchableOpacity
                       key={chip.id}
                       style={s.chipBtn}
-                      onPress={() => triggerAi(chip.prompt, chip.id as QuickChipId)}
+                      onPress={() => triggerAi(chip.prompt, chip.id)}
                       disabled={loading}
                       activeOpacity={0.7}
+                      accessibilityRole="button"
                     >
+                      <Ionicons name={chip.icon as keyof typeof Ionicons.glyphMap} size={14} color={Colors.primary} />
                       <Text style={s.chipText}>{chip.label}</Text>
                     </TouchableOpacity>
                   ))}
-                </View>
+                </ScrollView>
               </View>
 
               {/* AI Status — di bawah TANYA CEPAT */}
@@ -942,20 +1077,37 @@ const s = StyleSheet.create({
   },
   chipsRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 8,
+    // Room for the chip shadows: a horizontal ScrollView clips its content box.
+    paddingVertical: 4,
+    paddingHorizontal: 2,
   },
   chipBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: Colors.surface,
     borderRadius: Radius.full,
     paddingHorizontal: 13,
     paddingVertical: 8,
     ...Shadows.cardSm,
   },
+  chipBtnFollowUp: {
+    backgroundColor: Colors.primarySoft,
+  },
   chipText: {
     fontSize: 12,
     fontWeight: '700',
     color: Colors.textDark,
+  },
+  chipTextFollowUp: {
+    color: Colors.primaryDark,
+  },
+  askHint: {
+    marginTop: 10,
+    fontSize: 12,
+    lineHeight: 18,
+    color: Colors.textSecondary,
   },
 
   inputDock: {

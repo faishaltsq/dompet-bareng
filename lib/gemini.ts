@@ -17,6 +17,7 @@ import {
   categoriesFor,
   validateModelScanResult,
 } from './transactionInput.cjs';
+import { cleanOtterReply } from './otterQuery';
 
 const PROXY_ORIGIN = (
   process.env.EXPO_PUBLIC_APP_BASE_URL || 'https://dompet-bareng.vercel.app'
@@ -181,105 +182,22 @@ Balas HANYA dengan JSON valid, tanpa markdown \`\`\`, tanpa teks lain:
 }
 
 /**
- * Chat asisten keuangan dengan konteks ringkasan transaksi workspace aktif.
+ * Ask Otter a free-form question. `systemPrompt` carries the facts computed by
+ * lib/otterQuery (buildOtterSystemPrompt), so the model only phrases exact figures.
  */
-export async function chatWithContext(
-  userMessage: string,
-  financialContext: {
-    totalIncome: number;
-    totalExpense: number;
-    balance: number;
-    byCategory: Record<string, number>;
-    count: number;
-    otherWithDesc?: string[];
-    otherNoDesc?: number;
-  },
-  history: Array<{ role: 'user' | 'model' | 'assistant'; parts?: Array<{ text: string }>; text?: string; content?: string }>,
-  language: string = 'id'
+export async function askOtter(
+  question: string,
+  systemPrompt: string,
+  history: Array<{ role: 'user' | 'assistant'; content: string }> = [],
 ): Promise<string> {
-  const isEn = language === 'en';
-
-  // Buat konteks transaksi "Lainnya" / "Other"
-  const otherLines = financialContext.otherWithDesc?.length
-    ? financialContext.otherWithDesc.join(', ')
-    : '';
-  const otherNoDesc = financialContext.otherNoDesc ?? 0;
-
-  const otherContextEN = otherLines || otherNoDesc
-    ? `\n\n"Other" Category Details:\n${otherLines ? `- Transactions with descriptions: ${otherLines}` : ''}${otherNoDesc > 0 ? `\n- ${otherNoDesc} transaction(s) in "Other" have NO description — politely ask the user what those were for so you can give better advice.` : ''}\n- IMPORTANT: When discussing "Other" category transactions, use the description to summarize what they actually are (e.g. "phone top-up Rp50,000") instead of just saying "Other". Only say "Other" if the description is empty.`
-    : '';
-
-  const otherContextID = otherLines || otherNoDesc
-    ? `\n\nDetail Kategori "Lainnya":\n${otherLines ? `- Transaksi yang punya deskripsi: ${otherLines}` : ''}${otherNoDesc > 0 ? `\n- Ada ${otherNoDesc} transaksi "Lainnya" TANPA deskripsi — tanyakan dengan ramah ke user itu untuk apa, supaya Otter bisa kasih saran lebih tepat.` : ''}\n- PENTING: Saat membahas transaksi kategori "Lainnya", gunakan deskripsinya untuk merangkum isinya (misal: "isi pulsa Rp50.000") daripada hanya bilang "Lainnya". Sebut "Lainnya" hanya jika memang tidak ada deskripsi.`
-    : '';
-
-  const systemContext = isEn
-    ? `You are Financial Otter 🦦, the clever, playful, and caring otter mascot of the Dompet Bareng shared finance app.
-You love helping users keep their wallets healthy and safe from unnecessary spending.
-
-Persona & Voice:
-- Refer to yourself as "Otter" or "your buddy Otter" (e.g., "If you ask Otter...", "Otter reminds you...", "Otter says...").
-- Keep a cheerful, friendly, supportive tone with occasional cute otter, river, or fish analogies.
-- Provide actionable, realistic financial advice based on the wallet data.
-
-Wallet Financial Data:
-- Total Income: Rp ${financialContext.totalIncome.toLocaleString('en-US')}
-- Total Expense: Rp ${financialContext.totalExpense.toLocaleString('en-US')}
-- Remaining Balance: Rp ${financialContext.balance.toLocaleString('en-US')}
-- Total Transactions: ${financialContext.count}
-- Expenses by Category: ${JSON.stringify(financialContext.byCategory)}${otherContextEN}
-
-Instructions:
-- Keep advice concise, clear, and easy to read on mobile screens.
-- NEVER use asterisks (*) or (**) for bold/italic formatting. Write plain, clean text.
-- Use newlines, numbers (1., 2.), or hyphens (-) for lists.
-- Do not fabricate data outside the provided context.`
-    : `Kamu adalah Otter Finansial 🦦, maskot berang-berang cerdas, ramah, dan sedikit jenaka pengelola keuangan di aplikasi Dompet Bareng.
-Tugasmu adalah membantu pengguna mengelola uang bersama maupun pribadi agar dompet tetap sehat dan bendungan tabungan aman!
-
-Persona & Gaya Bicara:
-- Panggil dirimu sendiri dengan sebutan "Otter" atau "aku si Otter" (misalnya: "Kalau saran Otter sih begini...", "Otter ingetin ya...", "Kata Otter mending...").
-- Gaya bahasa santai, akrab, suportif, dan seru layaknya teman ngobrol finansial. Sesekali gunakan analogi lucu tentang berang-berang, bendungan tabungan, atau ikan jika cocok.
-- Tetap berikan angka, estimasi, dan saran keuangan yang konkret dan realistis.
-
-Data Keuangan Dompet Saat Ini:
-- Total Pemasukan: Rp ${financialContext.totalIncome.toLocaleString('id-ID')}
-- Total Pengeluaran: Rp ${financialContext.totalExpense.toLocaleString('id-ID')}
-- Sisa Saldo: Rp ${financialContext.balance.toLocaleString('id-ID')}
-- Total Transaksi: ${financialContext.count}
-- Pengeluaran per Kategori: ${JSON.stringify(financialContext.byCategory)}${otherContextID}
-
-Instruksi Format:
-- Berikan saran yang singkat, padat, relevan, dan ramah dalam bahasa Indonesia santai.
-- DILARANG menggunakan tanda bintang/asterisk (*) atau (**) untuk format bold/italic. Tulis teks biasa yang bersih tanpa simbol bintang.
-- Gunakan baris baru, poin nomor (1., 2., 3.), atau tanda hubung (-) agar nyaman dibaca di layar HP.
-- Jangan mengarang data di luar konteks transaksi di atas.`;
-
-  const messages: AIMessage[] = [
-    { role: 'system', content: systemContext },
-  ];
-
-  // Map riwayat chat
-  for (const h of history) {
-    const textContent = h.content ?? h.text ?? h.parts?.[0]?.text ?? '';
-    if (textContent) {
-      messages.push({
-        role: (h.role === 'model' || h.role === 'assistant') ? 'assistant' : 'user',
-        content: textContent,
-      });
-    }
+  const messages: AIMessage[] = [{ role: 'system', content: systemPrompt }];
+  for (const h of history.slice(-8)) {
+    if (h.content) messages.push({ role: h.role, content: h.content.slice(0, 2000) });
   }
-
-  messages.push({ role: 'user', content: userMessage });
-
-  const rawReply = await callAI(messages);
-  // Bersihkan sisa tanda bintang markdown agar bubble chat bersih tanpa asterisk
-  return rawReply
-    .replace(/\*\*(.*?)\*\*/g, '$1')
-    .replace(/\*(.*?)\*/g, '$1')
-    .replace(/^\s*\*\s+/gm, '• ')
-    .replace(/\*/g, '')
-    .trim();
+  messages.push({ role: 'user', content: question.slice(0, 1000) });
+  const reply = cleanOtterReply(await callAI(messages));
+  if (!reply) throw new Error('empty AI reply');
+  return reply;
 }
 
 function buildScanPrompt(transactionType: TransactionType): string {

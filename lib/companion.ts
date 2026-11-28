@@ -477,32 +477,46 @@ export const MASCOT_IMAGES: Record<MascotMood, ImageSourcePropType> = {
 };
 
 export interface QuickChipItem {
-  id: 'jajan' | 'bocor' | 'roast' | 'rangkum';
+  id: string;
   label: string;
   prompt: string;
+  /** Ionicons glyph name. */
+  icon: string;
 }
 
-/** Quick action chips per language */
+/** Quick questions per language. Prompts are full questions so lib/otterQuery can parse them. */
 export function getQuickChips(language: 'id' | 'en' = 'id'): readonly QuickChipItem[] {
   if (language === 'en') {
     return [
-      { id: 'jajan', label: '🍔 Can I splurge?', prompt: 'Can I treat myself today? Check my daily safe budget please.' },
-      { id: 'bocor', label: '🔍 Check money leaks', prompt: 'Analyze small recurring expenses in this wallet. Any subtle leaks?' },
-      { id: 'roast', label: '🔥 Roast my wallet', prompt: 'Roast my wallet in a sarcastic but educational way. Be honest!' },
-      { id: 'rangkum', label: '📊 Weekly summary', prompt: 'Summarize this week financial condition based on the transaction data.' },
-    ] as const;
+      { id: 'bulanIni', icon: 'wallet-outline', label: 'Spending this month', prompt: 'How much did I spend this month and which category was the biggest?' },
+      { id: 'rangkum', icon: 'document-text-outline', label: 'Monthly recap', prompt: 'Give me a recap of this month: income, spending, top categories and how it compares with last month.' },
+      { id: 'banding', icon: 'git-compare-outline', label: 'vs last month', prompt: 'Compare my spending this month with last month. Which category went up the most?' },
+      { id: 'terbesar', icon: 'trending-up-outline', label: 'Largest expenses', prompt: 'What were my largest expenses this month?' },
+      { id: 'anggaran', icon: 'pie-chart-outline', label: 'Budget left', prompt: 'How much budget is left for each category this month?' },
+      { id: 'jajan', icon: 'cafe-outline', label: 'Can I splurge?', prompt: 'Can I treat myself today? Work out my safe daily spend until the end of the month.' },
+      { id: 'bocor', icon: 'search-outline', label: 'Money leaks', prompt: 'Any small recurring expenses leaking money in the last 30 days?' },
+      { id: 'roast', icon: 'flame-outline', label: 'Roast my wallet', prompt: 'Roast my wallet this month in a sarcastic but educational way, using the real numbers.' },
+    ];
   }
   return [
-    { id: 'jajan', label: '🍔 Boleh jajan gak?', prompt: 'Boleh jajan gak hari ini? Cek sisa aman harian aku dong.' },
-    { id: 'bocor', label: '🔍 Cek kebocoran halus', prompt: 'Analisis pengeluaran kecil yang berulang-ulang di dompet ini. Ada yang bocor halus gak?' },
-    { id: 'roast', label: '🔥 Roast dompet gue', prompt: 'Roast dompet aku dengan gaya sarkas tapi mendidik. Jujur ya!' },
-    { id: 'rangkum', label: '📊 Rangkum minggu ini', prompt: 'Buat ringkasan kondisi keuangan minggu ini berdasarkan data transaksi yang ada.' },
-  ] as const;
+    { id: 'bulanIni', icon: 'wallet-outline', label: 'Pengeluaran bulan ini', prompt: 'Berapa total pengeluaran bulan ini dan kategori apa yang paling besar?' },
+    { id: 'rangkum', icon: 'document-text-outline', label: 'Rekap bulan ini', prompt: 'Buat rekap keuangan bulan ini: pemasukan, pengeluaran, kategori terbesar, dan perbandingan dengan bulan lalu.' },
+    { id: 'banding', icon: 'git-compare-outline', label: 'Banding bulan lalu', prompt: 'Bandingkan pengeluaran bulan ini dengan bulan lalu. Kategori apa yang paling naik?' },
+    { id: 'terbesar', icon: 'trending-up-outline', label: 'Transaksi terbesar', prompt: 'Transaksi pengeluaran terbesar bulan ini apa?' },
+    { id: 'anggaran', icon: 'pie-chart-outline', label: 'Sisa anggaran', prompt: 'Berapa sisa anggaran tiap kategori bulan ini?' },
+    { id: 'jajan', icon: 'cafe-outline', label: 'Boleh jajan?', prompt: 'Boleh jajan gak hari ini? Hitung batas aman harian aku sampai akhir bulan.' },
+    { id: 'bocor', icon: 'search-outline', label: 'Cek kebocoran', prompt: 'Ada pengeluaran kecil yang berulang dan bikin bocor dalam 30 hari terakhir?' },
+    { id: 'roast', icon: 'flame-outline', label: 'Roast dompet', prompt: 'Roast dompet aku bulan ini dengan gaya sarkas tapi mendidik, pakai angka aslinya.' },
+  ];
 }
 
 export const QUICK_CHIPS = getQuickChips('id');
 
+/** Chips that still have mood-based offline templates (getFallbackChipResponse). */
 export type QuickChipId = 'jajan' | 'bocor' | 'roast' | 'rangkum';
+export function isTemplateChip(id: string | undefined): id is QuickChipId {
+  return id === 'jajan' || id === 'bocor' || id === 'roast' || id === 'rangkum';
+}
 
 // ─── Fallback Template Responses ──────────────────────────────────────────────
 // Dipakai saat AI API tidak tersedia. Satu template per mood × chip.
