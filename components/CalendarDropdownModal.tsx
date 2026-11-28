@@ -535,7 +535,7 @@ const s = StyleSheet.create({
   },
   cellSelected: {
     backgroundColor: Colors.primary,
-    boxShadow: '0px 4px 8px rgba(140, 62, 28, 0.3), inset 0px -2px 0px rgba(92, 38, 16, 0.25)',
+    ...Shadows.clayButton,
   },
   cellToday: {
     borderWidth: 1.5,

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { Colors, Shadows } from '../../constants/theme';
+import { Colors, Shadows, ClayShadowsCss, ClayShadowsAndroid } from '../../constants/theme';
 
 vi.mock('@expo/vector-icons', () => ({ Ionicons: { glyphMap: {} } }));
 
@@ -76,15 +76,22 @@ describe('category colours', () => {
 describe('clay shadow tokens', () => {
   const SHADOW = /^(inset )?-?\d+px -?\d+px \d+px( -?\d+px)? rgba\(\d{1,3}, \d{1,3}, \d{1,3}, (0|1|0?\.\d+)\)$/;
 
-  it.each(Object.entries(Shadows))('%s uses boxShadow only (no elevation / legacy shadow props)', (_, token) => {
-    // An extra `elevation` or shadow* prop would make Android draw a second shadow.
+  it('both platform sets define the same tokens', () => {
+    expect(Object.keys(ClayShadowsAndroid).sort()).toEqual(Object.keys(ClayShadowsCss).sort());
+  });
+
+  it('Shadows resolves to the CSS set off Android', () => {
+    expect(Shadows).toBe(ClayShadowsCss);
+  });
+
+  it.each(Object.entries(ClayShadowsCss))('css %s uses boxShadow only', (_, token) => {
     expect(Object.keys(token)).toEqual(['boxShadow']);
   });
 
-  it.each(Object.entries(Shadows).filter(([name]) => name !== 'none'))(
-    '%s is a valid comma-separated CSS box-shadow list',
+  it.each(Object.entries(ClayShadowsCss).filter(([name]) => name !== 'none'))(
+    'css %s is a valid comma-separated CSS box-shadow list',
     (_, token) => {
-      const layers = token.boxShadow.split(/,\s*(?![^(]*\))/);
+      const layers = (token.boxShadow ?? '').split(/,\s*(?![^(]*\))/);
       expect(layers.length).toBeGreaterThan(0);
       for (const layer of layers) {
         expect(layer.trim()).toMatch(SHADOW);
@@ -92,11 +99,27 @@ describe('clay shadow tokens', () => {
     },
   );
 
-  it('raised surfaces carry the clay inner highlight and inner shade', () => {
+  it('css raised surfaces carry the clay inner highlight and inner shade', () => {
     for (const name of ['card', 'cardSm', 'clayButton', 'hero', 'header'] as const) {
-      const shadow = Shadows[name].boxShadow;
+      const shadow = ClayShadowsCss[name].boxShadow;
       expect(shadow).toMatch(/inset 0px -\d+px/); // inner bottom shade
       expect(shadow).toMatch(/inset 0px \d+px/); // inner top highlight
     }
+  });
+
+  it.each(Object.entries(ClayShadowsAndroid))('android %s never uses a blurred boxShadow', (_, token) => {
+    // On Android every boxShadow layer is a BlurMaskFilter pass behind an anti-aliased
+    // clip, replayed on every frame of a scroll: elevation only.
+    expect(token).not.toHaveProperty('boxShadow');
+    if (token.elevation !== undefined) expect(token.elevation).toBeGreaterThanOrEqual(0);
+  });
+
+  it('android keeps the raised hierarchy: sheet > dock > hero > buttons > cards > chips', () => {
+    const e = (n: keyof typeof ClayShadowsAndroid) => ClayShadowsAndroid[n].elevation ?? 0;
+    expect(e('clayFloat')).toBeGreaterThan(e('header'));
+    expect(e('header')).toBeGreaterThan(e('hero'));
+    expect(e('hero')).toBeGreaterThan(e('clayButton'));
+    expect(e('clayButton')).toBeGreaterThan(e('card'));
+    expect(e('card')).toBeGreaterThan(e('cardSm'));
   });
 });

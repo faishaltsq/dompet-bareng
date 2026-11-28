@@ -279,6 +279,9 @@ export function MascotOverlay() {
   const moodScale = useSharedValue(1);
   const moodRotate = useSharedValue(0);
 
+  // Mood animations play a short burst, then rest. An infinite withRepeat keeps the UI
+  // thread producing frames forever, so Android re-composites the whole screen on every
+  // vsync and the app feels heavy even while the user is doing nothing.
   useEffect(() => {
     if (companion.mood === 'HAPPY') {
       moodScale.value = withRepeat(
@@ -286,7 +289,7 @@ export function MascotOverlay() {
           withTiming(1.08, { duration: 900, easing: Easing.inOut(Easing.quad) }),
           withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad) })
         ),
-        -1,
+        3,
         true
       );
       moodRotate.value = 0;
@@ -297,12 +300,12 @@ export function MascotOverlay() {
           withTiming(4, { duration: 100 }),
           withTiming(0, { duration: 100 })
         ),
-        -1,
+        6,
         true
       );
       moodScale.value = withRepeat(
         withSequence(withTiming(1.06, { duration: 300 }), withTiming(1, { duration: 300 })),
-        -1,
+        4,
         true
       );
     } else if (companion.mood === 'WARNING' && !panicStopped) {
@@ -312,7 +315,7 @@ export function MascotOverlay() {
           withTiming(2, { duration: 400 }),
           withTiming(0, { duration: 400 })
         ),
-        -1,
+        3,
         true
       );
       moodScale.value = 1;
@@ -323,7 +326,7 @@ export function MascotOverlay() {
           withTiming(1.03, { duration: 1500, easing: Easing.inOut(Easing.quad) }),
           withTiming(1, { duration: 1500, easing: Easing.inOut(Easing.quad) })
         ),
-        -1,
+        2,
         true
       );
     }
@@ -982,7 +985,7 @@ const s = StyleSheet.create({
   },
   sendBtnDisabled: {
     backgroundColor: Colors.borderDark,
-    boxShadow: 'none',
+    ...Shadows.none,
   },
   sendBtnText: {
     color: '#FFFFFF',

@@ -3,8 +3,8 @@
  *
  * Surfaces are soft clay: a warm cream canvas, raised cards with an inner top
  * highlight and inner bottom shade, and pressed-in wells for inputs. Shadows use the
- * New Architecture `boxShadow` prop (outset Android 9+, inset Android 10+, iOS, web);
- * never combine them with `elevation` on the same view or Android draws both.
+ * CSS `boxShadow` on web/iOS and native elevation on Android (see ClayShadowsAndroid);
+ * a token never carries both, so Android never draws a second shadow.
  */
 export const Colors = {
   // Brand — sampled from the otter artwork
@@ -125,7 +125,14 @@ const CLAY = {
   sheet: '0px -10px 30px rgba(110, 55, 25, 0.2), inset 0px 4px 8px rgba(255, 255, 255, 0.95)',
 };
 
-export const Shadows = {
+type ShadowName =
+  | 'card' | 'cardSm' | 'clayCard' | 'inset' | 'clayButton' | 'clayAny' | 'clayDanger'
+  | 'hero' | 'float' | 'clayFloat' | 'header' | 'blob' | 'none';
+// Narrow on purpose: TextInput styles only accept the string form of boxShadow.
+export type ShadowToken = { boxShadow?: string; elevation?: number; shadowColor?: string };
+
+/** Web & iOS: full CSS clay (multi-layer outer shadow + inset highlight and shade). */
+export const ClayShadowsCss: Record<ShadowName, ShadowToken> = {
   /** Raised clay card. */
   card: { boxShadow: CLAY.raised },
   /** Smaller raised clay (chips, pills, mini cards, icon buttons). */
@@ -151,6 +158,37 @@ export const Shadows = {
   blob: { boxShadow: 'inset 0px -3px 5px rgba(0, 0, 0, 0.06), inset 0px 3px 4px rgba(255, 255, 255, 0.8)' },
   none: { boxShadow: 'none' },
 };
+
+const WARM_SHADOW = '#7A3F20';
+const KARAMEL_SHADOW = '#8C3E1C';
+
+/**
+ * Android: React Native draws every boxShadow layer as its own BlurMaskFilter pass behind
+ * an anti-aliased clipPath/clipOutPath, and HWUI replays those passes on every frame of a
+ * scroll or animation. A screenful of clay rows (4 layers per card + 2 per icon blob)
+ * pushes Android below 60fps, so Android uses native elevation instead: HWUI tessellates
+ * it once per outline and caches it, and shadowColor (API 28+) keeps it warm. Inset layers
+ * are dropped; wells read through the surfaceInset colour alone.
+ */
+export const ClayShadowsAndroid: Record<ShadowName, ShadowToken> = {
+  card: { elevation: 3, shadowColor: WARM_SHADOW },
+  cardSm: { elevation: 2, shadowColor: WARM_SHADOW },
+  clayCard: { elevation: 3, shadowColor: WARM_SHADOW },
+  inset: {},
+  clayButton: { elevation: 4, shadowColor: KARAMEL_SHADOW },
+  clayAny: { elevation: 4, shadowColor: '#3F1D12' },
+  clayDanger: { elevation: 4, shadowColor: '#A0322A' },
+  hero: { elevation: 8, shadowColor: KARAMEL_SHADOW },
+  float: { elevation: 4, shadowColor: KARAMEL_SHADOW },
+  clayFloat: { elevation: 16, shadowColor: WARM_SHADOW },
+  header: { elevation: 10, shadowColor: WARM_SHADOW },
+  blob: {},
+  none: { elevation: 0 },
+};
+
+// babel-preset-expo inlines process.env.EXPO_OS ('android' | 'ios' | 'web') at bundle time,
+// so the unused set is dropped and no react-native import is needed here.
+export const Shadows = process.env.EXPO_OS === 'android' ? ClayShadowsAndroid : ClayShadowsCss;
 
 export const Radius = {
   xs: 8,

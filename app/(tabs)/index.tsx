@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, memo, useRef } from 'react';
 import {
   View,
   Text,
@@ -429,6 +429,51 @@ export default function HomeScreen() {
   const heroGaugeStatus = heroGaugeValue > 90
     ? t('budgetCritical')
     : heroGaugeValue > 75 ? t('budgetWarning') : t('budgetHealthy');
+  // Rows fade in once, for the first screenful only. Cells mounted later (scrolling,
+  // search, load-more) appear instantly: a per-cell entering animation costs frames
+  // exactly while the list is moving.
+  const animateRowsRef = useRef(true);
+  const hasRows = filteredTransactions.length > 0;
+  useEffect(() => {
+    if (!hasRows) return;
+    const id = setTimeout(() => {
+      animateRowsRef.current = false;
+    }, 1000);
+    return () => clearTimeout(id);
+  }, [hasRows]);
+
+  // Stable row callbacks (latest-ref) so memoized rows skip re-rendering. Every hook here
+  // must stay above the loading early-returns below; the ref is filled further down,
+  // once the handlers are declared.
+  const rowActionsRef = useRef<{
+    handleDelete: (id: string) => void;
+    handleDuplicate: (tx: Transaction) => void;
+  } | null>(null);
+  const onRowOpen = useCallback((id: string) => router.push(`/transaction/${id}` as any), [router]);
+  const onRowDelete = useCallback((id: string) => rowActionsRef.current?.handleDelete(id), []);
+  const onRowDuplicate = useCallback((tx: Transaction) => rowActionsRef.current?.handleDuplicate(tx), []);
+  const editedLabel = t('editedTag');
+  const byAuthorLabel = t('byAuthor');
+  const renderTransaction = useCallback(
+    ({ item, index }: { item: Transaction; index: number }) => (
+      <TransactionRow
+        item={item}
+        index={index}
+        animate={animateRowsRef.current && index < 8}
+        reducedMotion={reducedMotion}
+        editedLabel={editedLabel}
+        byAuthorLabel={byAuthorLabel}
+        onOpen={onRowOpen}
+        onDelete={onRowDelete}
+        onDuplicate={onRowDuplicate}
+      />
+    ),
+    [reducedMotion, editedLabel, byAuthorLabel, onRowOpen, onRowDelete, onRowDuplicate]
+  );
+  const handleEndReached = useCallback(() => {
+    if (hasMoreTx) loadMoreTransactions();
+  }, [hasMoreTx, loadMoreTransactions]);
+
   if (loadingWorkspaces && workspaces.length === 0) {
     return (
       <View style={[s.root, { paddingTop: insets.top }]}>
@@ -464,6 +509,8 @@ export default function HomeScreen() {
   }
 
   // FinWise Header + Dashboard Cards
+  rowActionsRef.current = { handleDelete, handleDuplicate };
+
   const ListHeader = (
     <View style={s.headerContainer}>
       {/* 1. TOP BAR (FinWise Mint Header) */}
@@ -1372,10 +1419,10 @@ export default function HomeScreen() {
 
       <FlatList
         data={filteredTransactions}
-        keyExtractor={item => item.id}
+        keyExtractor={keyExtractor}
         ListHeaderComponent={ListHeader}
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 84 }}
-        onEndReached={() => { if (hasMoreTx) loadMoreTransactions(); }}
+        onEndReached={handleEndReached}
         onEndReachedThreshold={0.3}
         ListFooterComponent={hasMoreTx ? (
           <ActivityIndicator size="small" color={Colors.primary} style={{ marginVertical: 12 }} />
@@ -1387,63 +1434,7 @@ export default function HomeScreen() {
             tintColor={Colors.primary}
           />
         }
-        renderItem={({ item, index }) => {
-          const meta = getCategoryMeta(item.category);
-          const isIncome = item.type === 'income';
-
-          return (
-            <Animated.View entering={reducedMotion ? FadeIn.duration(150) : FadeInUp.delay(Math.min(index, 10) * 35).duration(300)}>
-              <TouchableOpacity
-                style={s.txItem}
-                onPress={() => router.push(`/transaction/${item.id}` as any)}
-                onLongPress={() => handleDelete(item.id)}
-                activeOpacity={0.8}
-                accessible={true}
-                accessibilityLabel={`${item.type === 'income' ? 'Pemasukan' : 'Pengeluaran'}, ${item.category}, ${formatRupiah(item.amount)}`}
-                accessibilityHint="Tekan lama untuk menghapus"
-              >
-                <View style={[s.txIconCircle, { backgroundColor: meta.bg }]}>
-                  <Ionicons name={meta.icon || 'receipt-outline'} size={20} color={meta.color} />
-                </View>
-
-                <View style={s.txDetails}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={s.txTitle}>{item.category}</Text>
-                    {item.updated_at && item.updated_at !== item.created_at && (
-                      <View style={s.editedTag}>
-                        <Text style={s.editedTagText}>{t('editedTag')}</Text>
-                      </View>
-                    )}
-                  </View>
-                  <Text style={s.txSubtitle} numberOfLines={1}>
-                    {item.description || item.transaction_date}
-                  </Text>
-                  {item.user_display_name || item.user_email ? (
-                    <Text style={s.txAuthor} numberOfLines={1}>
-                      {t('byAuthor')} {item.user_display_name || item.user_email?.split('@')[0]}
-                    </Text>
-                  ) : null}
-                </View>
-
-                <View style={s.txAmountCol}>
-                  <Text style={[s.txAmountText, { color: isIncome ? Colors.income : Colors.expense }]}>
-                    {isIncome ? '+' : '-'}{formatRupiah(item.amount)}
-                  </Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, marginTop: 2 }}>
-                    <Text style={s.txDateText}>{item.transaction_date}</Text>
-                    <TouchableOpacity
-                      onPress={() => handleDuplicate(item)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      accessibilityLabel="Duplikat transaksi"
-                    >
-                      <Ionicons name="copy-outline" size={13} color={Colors.textMuted} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </TouchableOpacity>
-            </Animated.View>
-          );
-        }}
+        renderItem={renderTransaction}
         ListEmptyComponent={
           !loadingTx ? (
             <EmptyState
@@ -1462,6 +1453,94 @@ export default function HomeScreen() {
     </View>
   );
 }
+
+type TransactionRowProps = {
+  item: Transaction;
+  index: number;
+  animate: boolean;
+  reducedMotion: boolean;
+  editedLabel: string;
+  byAuthorLabel: string;
+  onOpen: (id: string) => void;
+  onDelete: (id: string) => void;
+  onDuplicate: (tx: Transaction) => void;
+};
+
+/** Memoized: a HomeScreen re-render must not re-render every visible row. */
+const TransactionRow = memo(function TransactionRow({
+  item,
+  index,
+  animate,
+  reducedMotion,
+  editedLabel,
+  byAuthorLabel,
+  onOpen,
+  onDelete,
+  onDuplicate,
+}: TransactionRowProps) {
+  const meta = getCategoryMeta(item.category);
+  const isIncome = item.type === 'income';
+  const entering = !animate
+    ? undefined
+    : reducedMotion
+      ? FadeIn.duration(150)
+      : FadeInUp.delay(Math.min(index, 10) * 35).duration(300);
+
+  return (
+    <Animated.View entering={entering}>
+      <TouchableOpacity
+        style={s.txItem}
+        onPress={() => onOpen(item.id)}
+        onLongPress={() => onDelete(item.id)}
+        activeOpacity={0.8}
+        accessible={true}
+        accessibilityLabel={`${item.type === 'income' ? 'Pemasukan' : 'Pengeluaran'}, ${item.category}, ${formatRupiah(item.amount)}`}
+        accessibilityHint="Tekan lama untuk menghapus"
+      >
+        <View style={[s.txIconCircle, { backgroundColor: meta.bg }]}>
+          <Ionicons name={meta.icon || 'receipt-outline'} size={20} color={meta.color} />
+        </View>
+
+        <View style={s.txDetails}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={s.txTitle}>{item.category}</Text>
+            {item.updated_at && item.updated_at !== item.created_at && (
+              <View style={s.editedTag}>
+                <Text style={s.editedTagText}>{editedLabel}</Text>
+              </View>
+            )}
+          </View>
+          <Text style={s.txSubtitle} numberOfLines={1}>
+            {item.description || item.transaction_date}
+          </Text>
+          {item.user_display_name || item.user_email ? (
+            <Text style={s.txAuthor} numberOfLines={1}>
+              {byAuthorLabel} {item.user_display_name || item.user_email?.split('@')[0]}
+            </Text>
+          ) : null}
+        </View>
+
+        <View style={s.txAmountCol}>
+          <Text style={[s.txAmountText, { color: isIncome ? Colors.income : Colors.expense }]}>
+            {isIncome ? '+' : '-'}{formatRupiah(item.amount)}
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, marginTop: 2 }}>
+            <Text style={s.txDateText}>{item.transaction_date}</Text>
+            <TouchableOpacity
+              onPress={() => onDuplicate(item)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel="Duplikat transaksi"
+            >
+              <Ionicons name="copy-outline" size={13} color={Colors.textMuted} />
+            </TouchableOpacity>
+          </View>
+        </View>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+});
+
+const keyExtractor = (item: Transaction) => item.id;
 
 const s = StyleSheet.create({
   root: {

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { inviteTranslations } from '../lib/inviteTranslations';
 import { LANGUAGE_STORAGE_KEY } from '../lib/storageKeys';
@@ -846,8 +846,12 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     [language]
   );
 
+  // Memoized: a fresh object here re-renders every useLanguage() consumer (most of the
+  // app) whenever the provider's parent renders.
+  const value = useMemo(() => ({ language, setLanguage, t }), [language, setLanguage, t]);
+
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t }}>
+    <LanguageContext.Provider value={value}>
       {children}
     </LanguageContext.Provider>
   );

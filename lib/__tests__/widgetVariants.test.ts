@@ -21,6 +21,7 @@ vi.mock('react', async (importOriginal) => ({
   },
   useEffect: () => {},
   useCallback: (callback: unknown) => callback,
+  useMemo: (factory: () => unknown) => factory(),
   useRef: (value: unknown) => ({ current: value }),
   useContext: () => ui.languageValue,
 }))

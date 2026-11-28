@@ -32,6 +32,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Colors, Shadows, Radius, Motion } from '@/constants/theme';
 
+// One shared formatter: toLocaleString('id-ID') builds a new Intl.NumberFormat on every
+// call, and the count-up animation formats on every frame.
+const ID_NUMBER = new Intl.NumberFormat('id-ID');
+
 // Re-export animations for direct use
 export {
   Motion,
@@ -316,8 +320,8 @@ export function AnimatedFinanceAmount({
   }, [value, shouldReduceMotion]);
   const formatted =
     currency === 'IDR'
-      ? `${displayValue < 0 ? '-' : ''}${prefix}${Math.abs(displayValue).toLocaleString('id-ID')}${suffix}`
-      : `${prefix}${displayValue.toLocaleString('id-ID')}${suffix}`;
+      ? `${displayValue < 0 ? '-' : ''}${prefix}${ID_NUMBER.format(Math.abs(displayValue))}${suffix}`
+      : `${prefix}${ID_NUMBER.format(displayValue)}${suffix}`;
 
   const animStyle = useAnimatedStyle(() => ({
     opacity: animOpacity.value,
