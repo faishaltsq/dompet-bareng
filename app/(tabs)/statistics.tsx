@@ -557,8 +557,8 @@ export default function StatisticsScreen() {
                 prefix={balance >= 0 ? '+Rp ' : '-Rp '}
                 style={[s.desktopKpiAmtLight, isTablet && s.desktopKpiAmtLightTablet]}
               />
-              <View style={[s.desktopBadgeGreen, isTablet && { paddingVertical: 2, paddingHorizontal: 6 }]}>
-                <Text style={[s.desktopBadgeGreenText, isTablet && { fontSize: 10 }]}>
+              <View style={[balance >= 0 ? s.desktopBadgeGreen : s.desktopBadgeRed, isTablet && { paddingVertical: 2, paddingHorizontal: 6 }]}>
+                <Text style={[balance >= 0 ? s.desktopBadgeGreenText : s.desktopBadgeRedText, isTablet && { fontSize: 10 }]}>
                   {balance >= 0 ? 'Surplus Finansial' : 'Defisit Anggaran'}
                 </Text>
               </View>
@@ -1848,12 +1848,25 @@ const s = StyleSheet.create({
     color: '#FFFFFF',
     marginVertical: 8,
   },
+  // Sits on the brown net-balance card: opaque cream keeps green/red text readable.
   desktopBadgeGreen: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(0,168,107,0.2)',
+    backgroundColor: Colors.surface,
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: Radius.full,
+  },
+  desktopBadgeRed: {
+    alignSelf: 'flex-start',
+    backgroundColor: Colors.surface,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: Radius.full,
+  },
+  desktopBadgeRedText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.expense,
   },
   desktopBadgeGreenText: {
     fontSize: 11,

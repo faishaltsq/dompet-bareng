@@ -128,6 +128,8 @@ export function MascotOverlay() {
   const [checkingAi, setCheckingAi] = useState(false);
   const keyboard = useKeyboardFrame();
   const [overlayHeight, setOverlayHeight] = useState(SCREEN_HEIGHT);
+  // Wide web layout: the floating tooltip would sit on top of the dashboard cards.
+  const wideLayout = windowWidth >= 900;
   // Edge-to-edge modal: lift by the covered part of the screen (keyboard + nav bar),
   // not by the reported keyboard height, which excludes the nav bar on Android.
   const keyboardLift = keyboard.visible ? keyboardOverlap(overlayHeight, keyboard.screenY) : 0;
@@ -553,8 +555,10 @@ export function MascotOverlay() {
         ]}
         {...panResponder.panHandlers}
       >
-        {/* Tooltip bubble — ikut posisi mascot, muncul di sisi yg tepat */}
-        {tooltipText && !modalVisible && (
+        {/* Tooltip bubble: phones only. On a wide layout the 200px bubble beside a
+            corner FAB sat on top of the cards (budget empty state, insight text), so the
+            desktop dashboard keeps the same message in the Otter sheet instead. */}
+        {tooltipText && !modalVisible && !wideLayout && (
           <Animated.View
             entering={FadeIn.duration(200)}
             exiting={FadeOut.duration(200)}

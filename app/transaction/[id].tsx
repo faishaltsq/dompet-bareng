@@ -270,9 +270,9 @@ export default function TransactionDetailScreen() {
             <Ionicons
               name={isIncome ? 'arrow-up-circle-outline' : 'arrow-down-circle-outline'}
               size={15}
-              color="#FFFFFF"
+              color={isIncome ? Colors.income : Colors.expense}
             />
-            <Text style={s.heroBadgeText}>
+            <Text style={[s.heroBadgeText, { color: isIncome ? Colors.income : Colors.expense }]}>
               {isIncome ? t('income') : t('expense')}
             </Text>
           </View>
@@ -706,7 +706,9 @@ const s = StyleSheet.create({
     letterSpacing: -0.5,
   },
   heroBadge: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    // A translucent white pill on the green/coral hero leaves white text at 3.7:1.
+    // The solid surface keeps the label at full contrast on both hero colours.
+    backgroundColor: Colors.surface,
     paddingHorizontal: 14,
     paddingVertical: 5,
     borderRadius: Radius.full,
@@ -715,7 +717,7 @@ const s = StyleSheet.create({
   heroBadgeText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: Colors.income,
   },
 
   // Detail rows card

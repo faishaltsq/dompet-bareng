@@ -2257,11 +2257,13 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  // Sits on the brown hero card: an opaque cream pill keeps the status colour readable
+  // (green/red on brown was 1.03:1 -- the text was invisible).
   desktopBadgeGreen: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(46,139,87,0.18)',
+    backgroundColor: Colors.surface,
     paddingVertical: 4,
     paddingHorizontal: 8,
     borderRadius: Radius.full,
@@ -2275,7 +2277,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(220,76,64,0.18)',
+    backgroundColor: Colors.surface,
     paddingVertical: 4,
     paddingHorizontal: 8,
     borderRadius: Radius.full,
