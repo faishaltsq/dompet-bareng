@@ -1052,6 +1052,7 @@ How to answer:
 4. Recaps: at most 6 lines starting with "- " (totals, top categories, largest transaction, comparison, budget or projection when present), then one short tip.
 5. Simple questions: 1-3 sentences. Advice only when relevant, one sentence.
 6. No markdown and no emoji: no asterisks, no #, no tables. Line breaks and "- " are fine.
+6b. Use standard finance spelling (overspending, saving, income, expenses); never invent a similar-looking word.
 7. Off-topic questions: answer briefly and steer back to this wallet.
 8. If DATA NOTE says the data may be incomplete, mention the figures come from the loaded transactions.
 9. If OTHER WITHOUT DESCRIPTION is present and relevant, briefly ask what those expenses were.`;
@@ -1072,6 +1073,7 @@ Cara menjawab:
 4. Rekap/ringkasan: maksimal 6 baris berawalan "- " (total, kategori terbesar, transaksi terbesar, perbandingan, anggaran atau proyeksi bila ada), lalu 1 saran singkat.
 5. Pertanyaan sederhana: 1-3 kalimat. Saran hanya kalau relevan, maksimal 1 kalimat.
 6. Tanpa markdown dan tanpa emoji: tanpa tanda bintang, tanpa #, tanpa tabel. Boleh baris baru dan "- ".
+6b. Ejaan istilah keuangan harus baku: boros, hemat, pengeluaran, pemasukan, anggaran. Jangan menulis "borong" untuk "boros".
 7. Pertanyaan di luar keuangan: jawab singkat lalu arahkan kembali ke dompet ini.
 8. Kalau CATATAN DATA bilang belum lengkap, sebutkan bahwa angkanya dari transaksi yang termuat.
 9. Kalau ada LAINNYA TANPA DESKRIPSI dan relevan, tanyakan singkat itu untuk apa.`;
@@ -1080,7 +1082,27 @@ Cara menjawab:
 // Pictographs, dingbats, flags, variation selectors and joiners: the app UI carries no raw emoji.
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
 
-/** Strip markdown and emoji the chat bubble should not render. */
+/** Indonesian words the model confuses with a near neighbour (observed: "borong" for "boros"). */
+const TYPO_FIXES: Array<[RegExp, string]> = [
+  // "borong" (buy in bulk) is a real word, so only the advice forms are corrected.
+  [/\b(jangan|nggak|tidak|biar|kalau bisa jangan)\s+borong\b/gi, '$1 boros'],
+  [/\bhematt?\b/gi, 'hemat'],
+  [/\bpengeuluaran\b/gi, 'pengeluaran'],
+  [/\bpengeluarann\b/gi, 'pengeluaran'],
+  [/\btransaksiin\b/gi, 'transaksikan'],
+];
+
+/** The model writes numbers inconsistently ("Rp 1.234.567" vs "Rp1234567"). */
+function tidyNumbers(text: string): string {
+  return text
+    .replace(/\bRp\.?\s?(\d{4,})\b/g, (_m, digits: string) => {
+      const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      return `Rp ${grouped}`;
+    })
+    .replace(/\bRp\.?\s?(\d{1,3})\b/g, 'Rp $1');
+}
+
+/** Strip markdown and emoji the chat bubble should not render, and fix the model's typos. */
 export function cleanOtterReply(raw: string): string {
   return raw
     .replace(EMOJI, '')
@@ -1094,7 +1116,10 @@ export function cleanOtterReply(raw: string): string {
     .replace(/\*/g, '')
     .replace(/`/g, '')
     .replace(/\n{3,}/g, '\n\n')
-    .trim();
+    .trim()
+    .split('\n')
+    .map(line => tidyNumbers(TYPO_FIXES.reduce((acc, [rx, to]) => acc.replace(rx, to), line)))
+    .join('\n');
 }
 
 export type OtterChip = { id: string; label: string; prompt: string; icon: string };

@@ -362,6 +362,21 @@ describe('reply cleanup and suggestions', () => {
     expect(cleanOtterReply('**Total** bulan ini\n* Makan Rp 1\n### Judul\n\n\n\nAkhir')).toBe('Total bulan ini\n- Makan Rp 1\nJudul\n\nAkhir');
   });
 
+  it('fixes the model typos that change the advice', () => {
+    expect(cleanOtterReply('Boleh, tapi jangan borong ya')).toBe('Boleh, tapi jangan boros ya');
+    expect(cleanOtterReply('Jangan borong terus')).toBe('Jangan boros terus');
+    // A genuine bulk purchase keeps its own word.
+    expect(cleanOtterReply('Beli borong di grosir lebih murah')).toBe('Beli borong di grosir lebih murah');
+    expect(cleanOtterReply('lebih hemat kalau masak')).toBe('lebih hemat kalau masak');
+    expect(cleanOtterReply('dompetku aman')).toBe('dompetku aman');
+  });
+
+  it('normalises ungrouped rupiah amounts', () => {
+    expect(cleanOtterReply('Sisa Rp1234567 dan Rp 25000')).toBe('Sisa Rp 1.234.567 dan Rp 25.000');
+    expect(cleanOtterReply('Hanya Rp500')).toBe('Hanya Rp 500');
+    expect(cleanOtterReply('sejak Rp 2026')).toBe('sejak Rp 2.026');
+  });
+
   it('drops emoji the model adds', () => {
     expect(cleanOtterReply('Aman kok 🦦\nOtter ngopi dulu ☕️ ya')).toBe('Aman kok\nOtter ngopi dulu ya');
   });
