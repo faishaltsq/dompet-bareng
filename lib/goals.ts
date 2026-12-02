@@ -205,6 +205,7 @@ export function groupGoals(goals: Goal[], today?: string): Record<GoalStatus, Go
   grouped.active.sort((a, b) => {
     const da = a.target_date == null ? Number.POSITIVE_INFINITY : daysBetween(todayStr, a.target_date);
     const db = b.target_date == null ? Number.POSITIVE_INFINITY : daysBetween(todayStr, b.target_date);
+    if (da === db) return 0; // Infinity - Infinity is NaN, which breaks sort.
     return da - db;
   });
 

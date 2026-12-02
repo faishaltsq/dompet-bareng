@@ -293,3 +293,15 @@ describe('localToday', () => {
     expect(localToday(new Date(2026, 0, 5, 8, 5))).toBe('2026-01-05');
   });
 });
+
+describe('groupGoals — goals without a deadline', () => {
+  it('keeps no-deadline goals after dated ones in a stable order', () => {
+    const goals = [
+      makeGoal({ id: 'n1', target_date: null }),
+      makeGoal({ id: 'd1', target_date: '2026-09-01' }),
+      makeGoal({ id: 'n2', target_date: null }),
+    ];
+    const ids = groupGoals(goals, '2026-07-02').active.map((g) => g.id);
+    expect(ids).toEqual(['d1', 'n1', 'n2']);
+  });
+});
