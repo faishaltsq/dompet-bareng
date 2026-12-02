@@ -5,6 +5,28 @@ import FinancialHeroCard from '../../components/FinancialHeroCard';
 import SavingsGoalCard from '../../components/SavingsGoalCard';
 import { type SavingsGoal } from '../../lib/envelopeAccounting';
 
+function makeGoal(partial: Partial<SavingsGoal>): SavingsGoal {
+  return {
+    id: 'goal-1',
+    workspace_id: 'ws-1',
+    created_by: 'user-1',
+    title: 'Dana Darurat',
+    description: null,
+    target_amount: 10000000,
+    current_amount: 3000000,
+    start_date: '2026-01-01',
+    target_date: '2026-12-31',
+    icon: 'flag-outline',
+    color: '#FF8A65',
+    image_path: null,
+    is_achieved: false,
+    achieved_at: null,
+    created_at: '2026-01-01T00:00:00+07:00',
+    updated_at: '2026-01-01T00:00:00+07:00',
+    ...partial,
+  };
+}
+
 vi.mock('react-native', () => ({
   View: 'View',
   Text: 'Text',
@@ -43,14 +65,13 @@ describe('FinancialHeroCard and SavingsGoalCard components', () => {
 
   it('renders SavingsGoalCard with active goals list', () => {
     const sampleGoals: SavingsGoal[] = [
-      {
+      makeGoal({
         id: 'g-1',
-        workspace_id: 'ws-1',
         title: 'Dana Darurat',
         target_amount: 10000000,
         current_amount: 5000000,
         is_achieved: false,
-      },
+      }),
     ];
 
     const tree = renderer

@@ -1,0 +1,295 @@
+import { describe, it, expect } from 'vitest';
+import {
+  computeGoalStatus,
+  pickGoalOtter,
+  groupGoals,
+  localToday,
+  type Goal,
+  type GoalSummary,
+} from '@/lib/goals';
+
+function makeGoal(partial: Partial<Goal>): Goal {
+  return {
+    id: 'goal-1',
+    workspace_id: 'ws-1',
+    created_by: 'user-1',
+    title: 'Dana Darurat',
+    description: null,
+    target_amount: 10000000,
+    current_amount: 3000000,
+    start_date: '2026-01-01',
+    target_date: '2026-12-31',
+    icon: 'flag-outline',
+    color: '#FF8A65',
+    image_path: null,
+    is_achieved: false,
+    achieved_at: null,
+    created_at: '2026-01-01T00:00:00+07:00',
+    updated_at: '2026-01-01T00:00:00+07:00',
+    ...partial,
+  };
+}
+
+function makeSummary(partial: Partial<GoalSummary>): GoalSummary {
+  return {
+    status: 'active',
+    percent: 30,
+    remaining: 7000000,
+    daysLeft: 182,
+    expectedPercent: 50,
+    pace: 'behind',
+    perMonthNeeded: 1000000,
+    perDayNeeded: 39000,
+    ...partial,
+  };
+}
+
+describe('computeGoalStatus', () => {
+  it('computes percent, expected percent, pace, and monthly need for a goal behind schedule', () => {
+    const goal = makeGoal({
+      target_amount: 10000000,
+      current_amount: 3000000,
+      start_date: '2026-01-01',
+      target_date: '2026-12-31',
+    });
+
+    const summary = computeGoalStatus(goal, '2026-07-02');
+
+    expect(summary.percent).toBe(30);
+    expect(summary.expectedPercent).toBe(50);
+    expect(summary.pace).toBe('behind');
+    expect(summary.daysLeft).toBe(182);
+    expect(summary.remaining).toBe(7000000);
+    // 7jt remaining over ceil(182 / 30) = 7 months
+    expect(summary.perMonthNeeded).toBe(1000000);
+  });
+
+  it('rounds the monthly need up to the nearest 1000 over remaining days', () => {
+    // 180 days left = 6 months; 1.166.666,67 -> 1.167.000
+    const goal = makeGoal({
+      target_amount: 10000000,
+      current_amount: 3000000,
+      start_date: '2026-01-01',
+      target_date: '2026-12-29',
+    });
+
+    const summary = computeGoalStatus(goal, '2026-07-02');
+
+    expect(summary.daysLeft).toBe(180);
+    expect(summary.perMonthNeeded).toBe(1167000);
+  });
+
+  it('keeps a goal whose target date is today active with zero days left', () => {
+    const goal = makeGoal({ start_date: '2026-01-01', target_date: '2026-07-02' });
+
+    const summary = computeGoalStatus(goal, '2026-07-02');
+
+    expect(summary.status).toBe('active');
+    expect(summary.daysLeft).toBe(0);
+  });
+
+  it('marks a goal overdue once the target date has passed', () => {
+    const goal = makeGoal({ start_date: '2026-01-01', target_date: '2026-07-01' });
+
+    const summary = computeGoalStatus(goal, '2026-07-02');
+
+    expect(summary.status).toBe('overdue');
+    expect(summary.daysLeft).toBe(-1);
+  });
+
+  it('never marks a goal without a target date overdue and reports no deadline', () => {
+    const goal = makeGoal({ target_date: null, start_date: '2020-01-01' });
+
+    const summary = computeGoalStatus(goal, '2026-07-02');
+
+    expect(summary.pace).toBe('no_deadline');
+    expect(summary.daysLeft).toBeNull();
+    expect(summary.expectedPercent).toBeNull();
+    expect(summary.perMonthNeeded).toBeNull();
+    expect(summary.perDayNeeded).toBeNull();
+    expect(summary.status).toBe('active');
+  });
+
+  it('caps an over-achieved goal at 100 percent with achieved status', () => {
+    const goal = makeGoal({
+      target_amount: 5000000,
+      current_amount: 5200000,
+      is_achieved: true,
+      achieved_at: '2026-07-01T10:00:00+07:00',
+    });
+
+    const summary = computeGoalStatus(goal, '2026-07-02');
+
+    expect(summary.percent).toBe(100);
+    expect(summary.status).toBe('achieved');
+    expect(summary.remaining).toBe(0);
+    expect(summary.perMonthNeeded).toBeNull();
+    expect(summary.perDayNeeded).toBeNull();
+  });
+
+  it('reports expectedPercent 100 when start and target date are the same day', () => {
+    const goal = makeGoal({ start_date: '2026-07-02', target_date: '2026-07-02' });
+
+    const summary = computeGoalStatus(goal, '2026-07-02');
+
+    expect(summary.expectedPercent).toBe(100);
+    expect(summary.status).toBe('active');
+    expect(summary.daysLeft).toBe(0);
+  });
+});
+
+describe('pickGoalOtter', () => {
+  it('picks rich / achieved for an achieved goal', () => {
+    const result = pickGoalOtter(makeSummary({ status: 'achieved', percent: 100 }), null, '2026-07-02');
+
+    expect(result).toEqual({ variant: 'rich', speechKey: 'goalOtterAchieved' });
+  });
+
+  it('picks crying / overdue for an overdue goal', () => {
+    const result = pickGoalOtter(makeSummary({ status: 'overdue' }), null, '2026-07-02');
+
+    expect(result).toEqual({ variant: 'crying', speechKey: 'goalOtterOverdue' });
+  });
+
+  it('lets overdue win over the sleeping rule', () => {
+    const result = pickGoalOtter(
+      makeSummary({ status: 'overdue' }),
+      '2026-05-01T09:00:00+07:00',
+      '2026-07-02'
+    );
+
+    expect(result.variant).toBe('crying');
+  });
+
+  it('picks welcome / fresh for a goal with zero percent and no deposit yet', () => {
+    const result = pickGoalOtter(makeSummary({ percent: 0, status: 'active' }), null, '2026-07-02');
+
+    expect(result).toEqual({ variant: 'welcome', speechKey: 'goalOtterFresh' });
+  });
+
+  it('picks sleeping / sleepy when the last deposit was more than 30 days ago', () => {
+    const result = pickGoalOtter(
+      makeSummary({ percent: 40, status: 'active' }),
+      '2026-05-01T09:00:00+07:00',
+      '2026-07-02'
+    );
+
+    expect(result).toEqual({ variant: 'sleeping', speechKey: 'goalOtterSleepy' });
+  });
+
+  it('does not sleep when the last deposit was within 30 days', () => {
+    const result = pickGoalOtter(
+      makeSummary({ percent: 40, status: 'active' }),
+      '2026-06-20T09:00:00+07:00',
+      '2026-07-02'
+    );
+
+    expect(result.variant).not.toBe('sleeping');
+  });
+
+  it('picks panic / urgent when 14 days or fewer remain and progress is under 75 percent', () => {
+    const result = pickGoalOtter(
+      makeSummary({ percent: 60, status: 'active', daysLeft: 10, pace: 'behind' }),
+      null,
+      '2026-07-02'
+    );
+
+    expect(result).toEqual({ variant: 'panic', speechKey: 'goalOtterUrgent' });
+  });
+
+  it('picks reminder / behind for a behind-pace goal', () => {
+    const result = pickGoalOtter(
+      makeSummary({ percent: 30, status: 'active', daysLeft: 182, pace: 'behind' }),
+      null,
+      '2026-07-02'
+    );
+
+    expect(result).toEqual({ variant: 'reminder', speechKey: 'goalOtterBehind' });
+  });
+
+  it('picks happy / ahead for an ahead-pace goal', () => {
+    const result = pickGoalOtter(
+      makeSummary({ percent: 70, status: 'active', daysLeft: 182, pace: 'ahead' }),
+      null,
+      '2026-07-02'
+    );
+
+    expect(result).toEqual({ variant: 'happy', speechKey: 'goalOtterAhead' });
+  });
+
+  it('picks thinking / on_track for an on-track goal', () => {
+    const result = pickGoalOtter(
+      makeSummary({ percent: 50, status: 'active', daysLeft: 182, pace: 'on_track' }),
+      null,
+      '2026-07-02'
+    );
+
+    expect(result).toEqual({ variant: 'thinking', speechKey: 'goalOtterOnTrack' });
+  });
+
+  it('picks happy / no deadline at 60 percent or more without a target date', () => {
+    const result = pickGoalOtter(
+      makeSummary({ percent: 60, status: 'active', daysLeft: null, pace: 'no_deadline' }),
+      null,
+      '2026-07-02'
+    );
+
+    expect(result).toEqual({ variant: 'happy', speechKey: 'goalOtterNoDeadline' });
+  });
+
+  it('picks thinking / no deadline below 60 percent without a target date', () => {
+    const result = pickGoalOtter(
+      makeSummary({ percent: 59, status: 'active', daysLeft: null, pace: 'no_deadline' }),
+      null,
+      '2026-07-02'
+    );
+
+    expect(result).toEqual({ variant: 'thinking', speechKey: 'goalOtterNoDeadline' });
+  });
+});
+
+describe('groupGoals', () => {
+  it('sorts active by days left, achieved by achieved_at desc, overdue by target date asc', () => {
+    const goals: Goal[] = [
+      makeGoal({ id: 'active-far', target_date: '2026-12-31' }),
+      makeGoal({ id: 'active-near', target_date: '2026-07-20' }),
+      makeGoal({ id: 'active-none', target_date: null }),
+      makeGoal({
+        id: 'achieved-old',
+        is_achieved: true,
+        achieved_at: '2026-01-10T10:00:00+07:00',
+      }),
+      makeGoal({
+        id: 'achieved-new',
+        is_achieved: true,
+        achieved_at: '2026-06-10T10:00:00+07:00',
+      }),
+      makeGoal({ id: 'overdue-late', target_date: '2026-07-01' }),
+      makeGoal({ id: 'overdue-early', target_date: '2026-05-01' }),
+    ];
+
+    const grouped = groupGoals(goals, '2026-07-02');
+
+    expect(grouped.active.map((g) => g.id)).toEqual(['active-near', 'active-far', 'active-none']);
+    expect(grouped.achieved.map((g) => g.id)).toEqual(['achieved-new', 'achieved-old']);
+    expect(grouped.overdue.map((g) => g.id)).toEqual(['overdue-early', 'overdue-late']);
+  });
+
+  it('returns empty arrays when there are no goals', () => {
+    const grouped = groupGoals([], '2026-07-02');
+
+    expect(grouped.active).toEqual([]);
+    expect(grouped.achieved).toEqual([]);
+    expect(grouped.overdue).toEqual([]);
+  });
+});
+
+describe('localToday', () => {
+  it('formats a local date as YYYY-MM-DD without shifting a day', () => {
+    expect(localToday(new Date(2026, 11, 2, 23, 30))).toBe('2026-12-02');
+  });
+
+  it('pads single-digit months and days', () => {
+    expect(localToday(new Date(2026, 0, 5, 8, 5))).toBe('2026-01-05');
+  });
+});

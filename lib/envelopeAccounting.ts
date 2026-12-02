@@ -1,16 +1,7 @@
 import { type OtterVariant } from '@/components/OtterMascot';
+import type { Goal } from '@/lib/goals';
 
-export interface SavingsGoal {
-  id: string;
-  workspace_id: string;
-  title: string;
-  target_amount: number;
-  current_amount: number;
-  target_date?: string | null;
-  icon?: string;
-  color?: string;
-  is_achieved: boolean;
-}
+export type SavingsGoal = Goal;
 
 export interface EnvelopeBalance {
   totalBalance: number;
