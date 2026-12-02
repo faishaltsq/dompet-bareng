@@ -306,7 +306,12 @@ create policy goal_images_member_select on storage.objects
   using (
     bucket_id = 'goal-images'
     and name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$'
-    and split_part(name, '/', 1)::uuid in (select public.user_workspace_ids(auth.uid()))
+    -- Cast only after the shape matched, so names in other buckets never hit ::uuid.
+    and case
+      when name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/'
+        then split_part(name, '/', 1)::uuid in (select public.user_workspace_ids(auth.uid()))
+      else false
+    end
   );
 
 drop policy if exists goal_images_member_insert on storage.objects;
@@ -315,7 +320,12 @@ create policy goal_images_member_insert on storage.objects
   with check (
     bucket_id = 'goal-images'
     and name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$'
-    and split_part(name, '/', 1)::uuid in (select public.user_workspace_ids(auth.uid()))
+    -- Cast only after the shape matched, so names in other buckets never hit ::uuid.
+    and case
+      when name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/'
+        then split_part(name, '/', 1)::uuid in (select public.user_workspace_ids(auth.uid()))
+      else false
+    end
   );
 
 -- Re-uploading replaces the single image per goal (upsert: true on the client).
@@ -324,12 +334,22 @@ create policy goal_images_member_update on storage.objects
   for update to authenticated
   using (
     bucket_id = 'goal-images'
-    and split_part(name, '/', 1)::uuid in (select public.user_workspace_ids(auth.uid()))
+    -- Cast only after the shape matched, so names in other buckets never hit ::uuid.
+    and case
+      when name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/'
+        then split_part(name, '/', 1)::uuid in (select public.user_workspace_ids(auth.uid()))
+      else false
+    end
   )
   with check (
     bucket_id = 'goal-images'
     and name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$'
-    and split_part(name, '/', 1)::uuid in (select public.user_workspace_ids(auth.uid()))
+    -- Cast only after the shape matched, so names in other buckets never hit ::uuid.
+    and case
+      when name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/'
+        then split_part(name, '/', 1)::uuid in (select public.user_workspace_ids(auth.uid()))
+      else false
+    end
   );
 
 drop policy if exists goal_images_member_delete on storage.objects;
@@ -337,7 +357,12 @@ create policy goal_images_member_delete on storage.objects
   for delete to authenticated
   using (
     bucket_id = 'goal-images'
-    and split_part(name, '/', 1)::uuid in (select public.user_workspace_ids(auth.uid()))
+    -- Cast only after the shape matched, so names in other buckets never hit ::uuid.
+    and case
+      when name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/'
+        then split_part(name, '/', 1)::uuid in (select public.user_workspace_ids(auth.uid()))
+      else false
+    end
   );
 
 -- =========================================================================
