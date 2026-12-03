@@ -158,6 +158,8 @@ function RootLayoutNav() {
         <Stack.Screen name="join-requests" options={{ title: t('myJoinRequests') }} />
         <Stack.Screen name="scan-invite" options={{ title: t('scanInviteTitle') }} />
         <Stack.Screen name="transaction/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="goal/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="goal-form" options={{ headerShown: false, presentation: 'modal' }} />
         <Stack.Screen name="modal" options={{ headerShown: false, presentation: 'modal' }} />
         <Stack.Screen name="privacy" options={{ title: 'Kebijakan Privasi' }} />
         <Stack.Screen name="terms" options={{ title: 'Ketentuan Layanan' }} />

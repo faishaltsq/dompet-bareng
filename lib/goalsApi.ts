@@ -23,6 +23,14 @@ export const CONTRIBUTION_COLUMNS = 'id, goal_id, user_id, amount, kind, note, c
 /** Page size for the contribution history. */
 export const CONTRIBUTION_PAGE_SIZE = 100;
 
+/**
+ * How many of a workspace's newest contributions the "last deposit per goal"
+ * lookup scans. One query covers every goal on the Goals tab; a goal whose only
+ * deposits are older than the window simply reports no date (the otter then
+ * falls back to the percent-based moods).
+ */
+export const LAST_CONTRIBUTION_SCAN_LIMIT = 500;
+
 export type GoalInput = {
   title: string;
   description?: string | null;
@@ -246,4 +254,30 @@ export async function listContributions(goalId: string): Promise<GoalContributio
 export async function deleteContribution(id: string): Promise<void> {
   const { error } = await supabase.from('savings_goal_contributions').delete().eq('id', id);
   if (error) throw error;
+}
+
+/**
+ * Newest contribution timestamp per goal, for the whole workspace, in one query.
+ *
+ * Rows arrive newest first, so the first row seen for a goal_id is its latest
+ * contribution. Returned keys are goal ids, values are the raw ISO timestamps —
+ * the otter rules parse them into a local date themselves.
+ */
+export async function listLastContributionDates(workspaceId: string): Promise<Record<string, string>> {
+  const { data, error } = await supabase
+    .from('savings_goal_contributions')
+    .select('goal_id, created_at')
+    .eq('workspace_id', workspaceId)
+    .order('created_at', { ascending: false })
+    .limit(LAST_CONTRIBUTION_SCAN_LIMIT);
+
+  if (error) throw error;
+
+  const newest: Record<string, string> = {};
+  for (const row of (data ?? []) as Array<Record<string, any>>) {
+    const goalId = row.goal_id == null ? '' : String(row.goal_id);
+    if (!goalId || goalId in newest) continue;
+    newest[goalId] = String(row.created_at ?? '');
+  }
+  return newest;
 }

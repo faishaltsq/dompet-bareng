@@ -74,6 +74,7 @@ vi.mock('../supabase', () => {
 
 import {
   GOAL_COLUMNS,
+  LAST_CONTRIBUTION_SCAN_LIMIT,
   addContribution,
   createGoal,
   deleteContribution,
@@ -81,6 +82,7 @@ import {
   getGoal,
   listContributions,
   listGoals,
+  listLastContributionDates,
   updateGoal,
   validateGoalInput,
   type GoalInput,
@@ -407,9 +409,58 @@ describe('deleteContribution', () => {
   });
 });
 
+describe('listLastContributionDates', () => {
+  it('scans the workspace newest-first and keeps the first date per goal', async () => {
+    queue('savings_goal_contributions', {
+      data: [
+        { goal_id: goalId, created_at: '2026-12-03T10:00:00+07:00' },
+        { goal_id: goalId, created_at: '2026-12-01T10:00:00+07:00' },
+        { goal_id: '50000000-0000-4000-8000-000000000005', created_at: '2026-11-20T09:00:00+07:00' },
+        { goal_id: null, created_at: '2026-11-19T09:00:00+07:00' },
+      ],
+    });
+
+    const dates = await listLastContributionDates(ws);
+
+    expect(dates).toEqual({
+      [goalId]: '2026-12-03T10:00:00+07:00',
+      '50000000-0000-4000-8000-000000000005': '2026-11-20T09:00:00+07:00',
+    });
+    expect(callsFor('select', 'savings_goal_contributions')[0].args[0]).toBe('goal_id, created_at');
+    expect(callsFor('eq', 'savings_goal_contributions')).toContainEqual({
+      table: 'savings_goal_contributions',
+      method: 'eq',
+      args: ['workspace_id', ws],
+    });
+    expect(callsFor('order', 'savings_goal_contributions')).toContainEqual({
+      table: 'savings_goal_contributions',
+      method: 'order',
+      args: ['created_at', { ascending: false }],
+    });
+    expect(callsFor('limit', 'savings_goal_contributions')).toContainEqual({
+      table: 'savings_goal_contributions',
+      method: 'limit',
+      args: [LAST_CONTRIBUTION_SCAN_LIMIT],
+    });
+  });
+
+  it('returns an empty record when the workspace has no contributions', async () => {
+    queue('savings_goal_contributions', { data: [] });
+
+    await expect(listLastContributionDates(ws)).resolves.toEqual({});
+  });
+
+  it('surfaces a query error so the hook can decide to degrade', async () => {
+    queue('savings_goal_contributions', { data: null, error: { message: 'permission denied' } });
+
+    await expect(listLastContributionDates(ws)).rejects.toThrow(/permission denied/);
+  });
+});
+
 describe('useGoals', () => {
   it('loads the workspace goals and removes the realtime channel on unmount', async () => {
     queue('savings_goals', { data: [row({ title: 'Liburan', target_amount: '5000000.00' })] });
+    queue('savings_goal_contributions', { data: [] });
 
     const probe = await renderHookProbe(() => useGoals(ws));
     await act(async () => {
@@ -433,6 +484,7 @@ describe('useGoals', () => {
 
   it('refetches when the realtime channel reports a goal change', async () => {
     queue('savings_goals', { data: [row({ title: 'Liburan' })] });
+    queue('savings_goal_contributions', { data: [] });
 
     const probe = await renderHookProbe(() => useGoals(ws));
     await act(async () => {
@@ -441,6 +493,9 @@ describe('useGoals', () => {
     expect(probe.read().goals.map((goal) => goal.title)).toEqual(['Liburan']);
 
     queue('savings_goals', { data: [row({ title: 'Liburan', current_amount: '6000000.00' })] });
+    queue('savings_goal_contributions', {
+      data: [{ goal_id: goalId, created_at: '2026-12-03T10:00:00+07:00' }],
+    });
     const channel = h.channelFn.mock.results[0].value;
     const onChange = channel.on.mock.calls[0][2] as () => void;
     await act(async () => {
@@ -448,6 +503,24 @@ describe('useGoals', () => {
     });
 
     expect(probe.read().goals[0].current_amount).toBe(6000000);
+    expect(probe.read().lastContributionByGoal).toEqual({
+      [goalId]: '2026-12-03T10:00:00+07:00',
+    });
+    await probe.unmount();
+  });
+
+  it('still lists the goals when the last-contribution lookup fails', async () => {
+    queue('savings_goals', { data: [row({ title: 'Liburan' })] });
+    queue('savings_goal_contributions', { data: null, error: { message: 'permission denied' } });
+
+    const probe = await renderHookProbe(() => useGoals(ws));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(probe.read().goals.map((goal) => goal.title)).toEqual(['Liburan']);
+    expect(probe.read().lastContributionByGoal).toEqual({});
+    expect(probe.read().error).toBeNull();
     await probe.unmount();
   });
 
@@ -457,7 +530,13 @@ describe('useGoals', () => {
       await Promise.resolve();
     });
 
-    expect(probe.read()).toEqual({ goals: [], loading: false, error: null, refresh: expect.any(Function) });
+    expect(probe.read()).toEqual({
+      goals: [],
+      lastContributionByGoal: {},
+      loading: false,
+      error: null,
+      refresh: expect.any(Function),
+    });
     expect(h.channelFn).not.toHaveBeenCalled();
     await probe.unmount();
   });

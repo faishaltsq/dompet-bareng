@@ -1,4 +1,5 @@
 import type { OtterVariant } from '@/components/OtterMascot';
+import { Colors } from '@/constants/theme';
 
 export type Goal = {
   id: string;
@@ -223,3 +224,103 @@ export function groupGoals(goals: Goal[], today?: string): Record<GoalStatus, Go
 
   return grouped;
 }
+
+/**
+ * Monday-first calendar grid for one month: seven columns, whole weeks only.
+ * Cells outside the month are `null` so the picker renders a blank, and the
+ * dates are 'YYYY-MM-DD' straight from the calendar maths (no UTC shifting).
+ *
+ * `monthIndex` is 0-based, like `Date#getMonth`.
+ */
+export function buildMonthGrid(year: number, monthIndex: number): (string | null)[] {
+  const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  // getUTCDay(): 0 = Sunday; Monday-first means Sunday becomes the last column.
+  const firstWeekday = new Date(Date.UTC(year, monthIndex, 1)).getUTCDay();
+  const leadingBlanks = (firstWeekday + 6) % 7;
+
+  const cells: (string | null)[] = [];
+  for (let i = 0; i < leadingBlanks; i++) cells.push(null);
+
+  const month = pad2(monthIndex + 1);
+  for (let day = 1; day <= daysInMonth; day++) {
+    cells.push(`${year}-${month}-${pad2(day)}`);
+  }
+
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+}
+
+/**
+ * Adds whole months to a 'YYYY-MM-DD' date, clamping to the last day of the
+ * target month (31 Jan + 1 month = 28/29 Feb) instead of overflowing into March.
+ */
+export function durationPresetToDate(start: string, months: 3 | 6 | 12): string {
+  const [year, month, day] = start.split('-').map(Number);
+  const targetMonthIndex = month - 1 + months;
+  const targetYear = year + Math.floor(targetMonthIndex / 12);
+  const normalizedMonth = ((targetMonthIndex % 12) + 12) % 12;
+
+  const daysInTargetMonth = new Date(Date.UTC(targetYear, normalizedMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(day, daysInTargetMonth);
+
+  return `${targetYear}-${pad2(normalizedMonth + 1)}-${pad2(clampedDay)}`;
+}
+
+/** Six swatches sampled from the clay palette, so a goal tile always has contrast. */
+export const GOAL_COLOR_SWATCHES = [
+  Colors.primary,
+  Colors.savings,
+  Colors.accentBlue,
+  Colors.accentTeal,
+  Colors.accentPurple,
+  Colors.accentOrange,
+];
+
+/** Everything the create/edit form holds; the amount stays a formatted string while typing. */
+export type GoalFormState = {
+  title: string;
+  description: string;
+  targetAmount: string; // '10.000.000' (input format), parsed on save
+  startDate: string; // 'YYYY-MM-DD'
+  targetDate: string | null; // null = no deadline
+  color: string;
+  icon: string;
+  imagePath: string | null;
+};
+
+function formatAmountInput(value: number): string {
+  const clean = String(Math.trunc(value));
+  return clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/**
+ * Initial form state: the goal's own values when editing, otherwise today with
+ * no deadline and the first swatch. `today` is passed in so the default never
+ * depends on the clock inside a test.
+ */
+export function buildGoalFormInitial(goal: Goal | undefined, today: string): GoalFormState {
+  if (!goal) {
+    return {
+      title: '',
+      description: '',
+      targetAmount: '',
+      startDate: today,
+      targetDate: null,
+      color: GOAL_COLOR_SWATCHES[0],
+      icon: 'flag-outline',
+      imagePath: null,
+    };
+  }
+
+  return {
+    title: goal.title,
+    description: goal.description ?? '',
+    targetAmount: formatAmountInput(goal.target_amount),
+    startDate: goal.start_date,
+    targetDate: goal.target_date,
+    color: goal.color || GOAL_COLOR_SWATCHES[0],
+    icon: goal.icon || 'flag-outline',
+    imagePath: goal.image_path,
+  };
+}
+
