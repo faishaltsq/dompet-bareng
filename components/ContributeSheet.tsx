@@ -51,7 +51,7 @@ export default function ContributeSheet({ visible, goal, onClose, onDone }: Cont
     () =>
       kind === 'withdraw'
         ? `${t('goalWithdraw')}: ${formatRupiah(goal.current_amount)}`
-        : formatRupiah(goal.target_amount - goal.current_amount),
+        : formatRupiah(Math.max(0, goal.target_amount - goal.current_amount)),
     [kind, goal.current_amount, goal.target_amount, t]
   );
 
