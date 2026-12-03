@@ -38,12 +38,14 @@ export default function GoalOtterHero({ goal, lastContributionDate, size = 'md' 
 
   return (
     <View style={styles.container}>
-      <OtterMascot
-        variant={otter.variant}
-        size={size}
-        speech={speech}
-        speechPosition="right"
-      />
+      <View style={styles.otterRow}>
+        <OtterMascot
+          variant={otter.variant}
+          size={size}
+          speech={speech}
+          speechPosition="right"
+        />
+      </View>
 
       <View style={styles.stats}>
         <View style={styles.amountRow}>
@@ -70,29 +72,30 @@ export default function GoalOtterHero({ goal, lastContributionDate, size = 'md' 
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 12,
     backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 16,
     ...Shadows.card,
   },
+  otterRow: {
+    alignItems: 'flex-start',
+  },
   stats: {
-    flex: 1,
     gap: 6,
   },
   amountRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
   },
   current: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '800',
     color: Colors.textDark,
   },
   target: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: Colors.textMuted,
   },
