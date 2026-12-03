@@ -1917,6 +1917,7 @@ const s = StyleSheet.create({
     padding: 5,
     gap: 4,
     marginTop: 20,
+    marginBottom: 16,
     ...Shadows.inset,
   },
   periodPill: {
