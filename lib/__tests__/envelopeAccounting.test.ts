@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   computeEnvelopeBalance,
   calculateGoalProgress,
-  getGoalOtterMood,
   type SavingsGoal,
 } from '@/lib/envelopeAccounting';
 
@@ -91,15 +90,6 @@ describe('envelopeAccounting', () => {
       expect(progress.percent).toBe(100);
       expect(progress.isCompleted).toBe(true);
       expect(progress.remainingAmount).toBe(0);
-    });
-  });
-
-  describe('getGoalOtterMood', () => {
-    it('returns suitable mascot mood depending on percentage', () => {
-      expect(getGoalOtterMood(100)).toBe('rich');
-      expect(getGoalOtterMood(75)).toBe('happy');
-      expect(getGoalOtterMood(30)).toBe('thinking');
-      expect(getGoalOtterMood(5)).toBe('reminder');
     });
   });
 });

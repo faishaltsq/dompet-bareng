@@ -54,7 +54,7 @@ export async function fetchOtterExtras(workspaceId: string, now: Date = new Date
       .eq('is_active', true),
     supabase
       .from('savings_goals')
-      .select('title, target_amount, current_amount, target_date, is_achieved')
+      .select('title, target_amount, current_amount, start_date, target_date, is_achieved')
       .eq('workspace_id', workspaceId)
       .eq('is_achieved', false),
     supabase

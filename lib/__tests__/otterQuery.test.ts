@@ -258,6 +258,19 @@ describe('buildFacts', () => {
     });
     expect(f.bills).toEqual([{ title: 'Listrik', amount: 300_000, due: '2026-12-01', daysLeft: 3 }]);
   });
+
+  it('works out the monthly pace of an active goal', () => {
+    // 7.000.000 left over 180 days = 6 months → 1.166.667 rounded up to 1.167.000.
+    const goals = [{ title: 'Dana Darurat', target_amount: 10_000_000, current_amount: 3_000_000, start_date: '2026-01-01', target_date: '2027-05-27' }];
+    const f = buildFacts(ask('target nabungku gimana?'), { transactions: DATA, now: NOW, goals });
+    expect(f.goals[0]).toMatchObject({ title: 'Dana Darurat', perMonth: 1_167_000 });
+  });
+
+  it('leaves the pace out for an overdue goal', () => {
+    const goals = [{ title: 'Liburan', target_amount: 10_000_000, current_amount: 3_000_000, start_date: '2026-01-01', target_date: '2026-11-01' }];
+    const f = buildFacts(ask('target nabungku gimana?'), { transactions: DATA, now: NOW, goals });
+    expect(f.goals[0].perMonth).toBeNull();
+  });
 });
 
 describe('formatFactsForPrompt + buildOtterSystemPrompt', () => {
@@ -340,6 +353,18 @@ describe('answerFromFacts (offline answers)', () => {
   it('answers in English', () => {
     const f = buildFacts(ask('how much did I spend this month', { language: 'en' }), { transactions: DATA, now: NOW });
     expect(answerFromFacts(f).split('\n')[0]).toBe('Spending this month (1–28 Nov 2026): Rp 2.037.000 from 7 transactions.');
+  });
+
+  it('tells you how much a goal needs per month', () => {
+    const goals = [{ title: 'Dana Darurat', target_amount: 10_000_000, current_amount: 3_000_000, start_date: '2026-01-01', target_date: '2027-05-27' }];
+    const text = answerFromFacts(buildFacts(ask('target nabungku gimana?'), { transactions: DATA, now: NOW, goals }));
+    expect(text).toContain('- Dana Darurat Rp 3.000.000/Rp 10.000.000 (30%), butuh Rp 1.167.000/bulan');
+  });
+
+  it('says the monthly need in English too', () => {
+    const goals = [{ title: 'Emergency Fund', target_amount: 10_000_000, current_amount: 3_000_000, start_date: '2026-01-01', target_date: '2027-05-27' }];
+    const f = buildFacts(ask('how are my savings goals', { language: 'en' }), { transactions: DATA, now: NOW, goals });
+    expect(answerFromFacts(f)).toContain('needs Rp 1.167.000/month');
   });
 });
 

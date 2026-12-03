@@ -1,4 +1,3 @@
-import { type OtterVariant } from '@/components/OtterMascot';
 import type { Goal } from '@/lib/goals';
 
 export type SavingsGoal = Goal;
@@ -57,11 +56,4 @@ export function calculateGoalProgress(
     isCompleted,
     remainingAmount,
   };
-}
-
-export function getGoalOtterMood(percent: number): OtterVariant {
-  if (percent >= 100) return 'rich';
-  if (percent >= 60) return 'happy';
-  if (percent >= 25) return 'thinking';
-  return 'reminder';
 }
