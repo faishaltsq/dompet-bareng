@@ -509,6 +509,53 @@ describe('useGoals', () => {
     await probe.unmount();
   });
 
+  it('shares one realtime channel between screens on the same workspace', async () => {
+    queue('savings_goals', { data: [row()] });
+    queue('savings_goal_contributions', { data: [] });
+
+    const tab = await renderHookProbe(() => useGoals(ws));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Pushing the detail screen mounts a second useGoals on the same topic.
+    queue('savings_goals', { data: [row()] });
+    queue('savings_goal_contributions', { data: [] });
+    const detail = await renderHookProbe(() => useGoals(ws));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // One channel and ONE postgres binding: realtime-js throws on a second .on()
+    // once the channel has joined.
+    expect(h.channelFn).toHaveBeenCalledTimes(1);
+    const channel = h.channelFn.mock.results[0].value;
+    expect(channel.on).toHaveBeenCalledTimes(1);
+
+    // The single listener fans out, so every mounted screen refetches.
+    queue('savings_goals', { data: [row({ current_amount: '4000000.00' })] });
+    queue('savings_goal_contributions', { data: [] });
+    queue('savings_goals', { data: [row({ current_amount: '4000000.00' })] });
+    queue('savings_goal_contributions', { data: [] });
+    const onChange = channel.on.mock.calls[0][2] as () => void;
+    await act(async () => {
+      onChange();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(tab.read().goals[0].current_amount).toBe(4000000);
+    expect(detail.read().goals[0].current_amount).toBe(4000000);
+
+    // Going back from the detail screen must not tear the tab's subscription down.
+    await detail.unmount();
+    expect(h.removeChannelFn).not.toHaveBeenCalled();
+
+    await tab.unmount();
+    expect(h.removeChannelFn).toHaveBeenCalledWith(channel);
+  });
+
   it('still lists the goals when the last-contribution lookup fails', async () => {
     queue('savings_goals', { data: [row({ title: 'Liburan' })] });
     queue('savings_goal_contributions', { data: null, error: { message: 'permission denied' } });

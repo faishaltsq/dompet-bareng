@@ -316,6 +316,13 @@ describe('Goals tab screen', () => {
     expect(src).toContain("pathname: '/goal-form'");
   });
 
+  it('waits for the workspace list before claiming there are no goals', () => {
+    // Same cold-start guard as the home screen: on web the workspace id arrives
+    // one render late, and the empty state would otherwise flash first.
+    expect(src).toContain('loadingWorkspaces');
+    expect(src).toMatch(/loading \|\| loadingWorkspaces/);
+  });
+
   it('opens the detail route with the goal id and hands over the last deposit date', () => {
     expect(src).toContain("pathname: '/goal/[id]'");
     expect(src).toMatch(/params:\s*\{\s*id:\s*goal\.id\s*\}/);
@@ -350,10 +357,24 @@ describe('Goal detail screen', () => {
     expect(src).toContain("t('roleMember')");
   });
 
+  it('surfaces failures on web as well, where Alert.alert is a no-op', () => {
+    // Same platform branch as app/modal.tsx: window.alert on web, Alert.alert on native.
+    expect(src).toContain('window.alert');
+    expect(src).toContain('Platform.OS === \'web\'');
+  });
+
   it('refreshes on focus and edits through the form route', () => {
     expect(src).toContain('useFocusEffect');
     expect(src).toContain("pathname: '/goal-form'");
     expect(src).toContain('id: goal.id');
+  });
+
+  it('waits for the workspace before declaring a deep-linked goal missing', () => {
+    // On a cold start the workspace id is undefined for a beat; useGoals then
+    // reports loading:false, so the screen must consult loadingWorkspaces too or
+    // a valid deep link flashes "not found".
+    expect(src).toContain('loadingWorkspaces');
+    expect(src).toMatch(/goalsLoading \|\| loadingWorkspaces/);
   });
 });
 
@@ -388,6 +409,11 @@ describe('Goal form screen', () => {
     expect(src).toContain('perMonthNeeded');
     expect(src).toContain("t('goalPerMonth')");
     expect(src).toContain("t('goalNoDeadline')");
+  });
+
+  it('blocks the edit form until the goal is hydrated, so Save cannot create a duplicate', () => {
+    // Saving before `existing` resolves would call createGoal on an edit deep link.
+    expect(src).toMatch(/goalId && \(goalsLoading \|\| loadingWorkspaces\)/);
   });
 });
 

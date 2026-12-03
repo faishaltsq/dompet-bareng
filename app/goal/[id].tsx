@@ -62,6 +62,18 @@ const showConfirm = (
   ]);
 };
 
+/**
+ * Alert.alert is a no-op on react-native-web, so a failure there would be silent.
+ * Same platform branch as app/modal.tsx.
+ */
+const showAlert = (title: string, message?: string) => {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined') window.alert([title, message].filter(Boolean).join('\n\n'));
+    return;
+  }
+  Alert.alert(title, message);
+};
+
 function formatDateRange(start: string, target: string | null, noDeadline: string): string {
   if (!target) return `${start} → ${noDeadline}`;
   return `${start} → ${target}`;
@@ -76,7 +88,7 @@ export default function GoalDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const goalId = Array.isArray(id) ? id[0] : id;
   const { t } = useLanguage();
-  const { activeWorkspace } = useWorkspace();
+  const { activeWorkspace, loadingWorkspaces } = useWorkspace();
   const {
     goals,
     lastContributionByGoal,
@@ -197,7 +209,7 @@ export default function GoalDetailScreen() {
         await deleteGoal(goal);
         router.back();
       } catch {
-        Alert.alert(t('alertFailed'), t('alertSystemError'));
+        showAlert(t('alertFailed'), t('alertSystemError'));
         setDeleting(false);
       }
     };
@@ -219,7 +231,7 @@ export default function GoalDetailScreen() {
               await refreshGoals();
               await loadHistory();
             } catch {
-              Alert.alert(t('alertFailed'), t('alertSystemError'));
+              showAlert(t('alertFailed'), t('alertSystemError'));
             }
           })();
         }
@@ -232,7 +244,7 @@ export default function GoalDetailScreen() {
     return (
       <View style={[styles.root, { paddingTop: insets.top }]}>
         <StatusBar style="dark" />
-        {goalsLoading ? (
+        {goalsLoading || loadingWorkspaces ? (
           <View style={styles.loadingBox}>
             <ActivityIndicator color={Colors.primary} />
           </View>

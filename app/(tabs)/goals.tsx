@@ -53,7 +53,7 @@ export default function GoalsScreen() {
   const { width } = useWindowDimensions();
   const isLargeScreen = width >= 768;
   const { t } = useLanguage();
-  const { activeWorkspace, summary } = useWorkspace();
+  const { activeWorkspace, summary, loadingWorkspaces } = useWorkspace();
 
   const { goals, lastContributionByGoal, loading, error, refresh } = useGoals(activeWorkspace?.id);
   const [segment, setSegment] = useState<GoalStatus>('active');
@@ -196,7 +196,7 @@ export default function GoalsScreen() {
           </Animated.View>
         )}
         ListEmptyComponent={
-          loading ? (
+          loading || loadingWorkspaces ? (
             <View style={styles.loadingBox}>
               <ActivityIndicator color={Colors.primary} />
             </View>

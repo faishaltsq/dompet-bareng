@@ -10,6 +10,7 @@ import {
   Platform,
   Switch,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -108,12 +109,14 @@ export default function GoalFormScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
   const goalId = Array.isArray(params.id) ? params.id[0] : params.id;
   const { t } = useLanguage();
-  const { activeWorkspace } = useWorkspace();
+  const { activeWorkspace, loadingWorkspaces } = useWorkspace();
   const { goals, loading: goalsLoading } = useGoals(activeWorkspace?.id);
 
   const existing = useMemo(() => goals.find(row => row.id === goalId), [goals, goalId]);
-  // A deep link to a goal that no longer exists must not silently turn into "create new".
-  const missingGoal = Boolean(goalId) && !goalsLoading && !existing;
+  // A deep link to a goal that no longer exists must not silently turn into
+  // "create new" — and on a cold start the workspace id is briefly undefined, so
+  // "no goal found yet" only means missing once both loaders have settled.
+  const missingGoal = Boolean(goalId) && !goalsLoading && !loadingWorkspaces && !existing;
 
   const [state, setState] = useState<GoalFormState>(() => buildGoalFormInitial(undefined, localToday()));
   const [hydrated, setHydrated] = useState(false);
@@ -261,6 +264,17 @@ export default function GoalFormScreen() {
   }, []);
 
   const previewImageUri = pickedUri ?? existingImageUrl;
+
+  // Edit deep link: the goal list is still in flight, so Save would create a
+  // duplicate instead of updating. Show a spinner until it settles.
+  if (goalId && (goalsLoading || loadingWorkspaces)) {
+    return (
+      <View style={[styles.root, styles.centered]}>
+        <StatusBar style="dark" />
+        <ActivityIndicator color={Colors.primary} />
+      </View>
+    );
+  }
 
   if (missingGoal) {
     return (

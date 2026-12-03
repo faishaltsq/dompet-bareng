@@ -21,11 +21,58 @@ export type UseGoalsResult = {
 };
 
 /**
- * Live subscriber count per realtime topic. `supabase.channel(topic)` returns an
- * existing channel for a repeated topic, so several mounted screens share one
- * subscription and only the last unmount may remove it.
+ * One realtime channel per workspace topic, shared by every mounted `useGoals`.
+ *
+ * `supabase.channel(topic)` hands back the EXISTING channel, and realtime-js
+ * throws `cannot add postgres_changes callbacks after subscribe()` on a second
+ * `.on()` — so the Goals tab, the detail screen and the form must not each bind
+ * their own listener. The first subscriber creates the channel and its single
+ * binding; the last one to unmount removes it.
  */
-const GOAL_CHANNEL_SUBSCRIBERS = new Map<string, number>();
+type GoalChannel = {
+  channel: ReturnType<typeof supabase.channel>;
+  /** Refresh callbacks of every hook instance currently mounted on this topic. */
+  listeners: Set<() => void>;
+};
+
+const GOAL_CHANNELS = new Map<string, GoalChannel>();
+
+function subscribeGoalChannel(topic: string, workspaceId: string, listener: () => void): void {
+  const existing = GOAL_CHANNELS.get(topic);
+  if (existing) {
+    existing.listeners.add(listener);
+    return;
+  }
+
+  const entry: GoalChannel = {
+    listeners: new Set([listener]),
+    channel: null as unknown as GoalChannel['channel'],
+  };
+
+  entry.channel = supabase
+    .channel(topic)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'savings_goals', filter: `workspace_id=eq.${workspaceId}` },
+      () => {
+        for (const notify of entry.listeners) notify();
+      }
+    )
+    .subscribe();
+
+  GOAL_CHANNELS.set(topic, entry);
+}
+
+function unsubscribeGoalChannel(topic: string, listener: () => void): void {
+  const entry = GOAL_CHANNELS.get(topic);
+  if (!entry) return;
+
+  entry.listeners.delete(listener);
+  if (entry.listeners.size > 0) return;
+
+  GOAL_CHANNELS.delete(topic);
+  void supabase.removeChannel(entry.channel);
+}
 
 export function useGoals(workspaceId: string | undefined): UseGoalsResult {
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -66,6 +113,11 @@ export function useGoals(workspaceId: string | undefined): UseGoalsResult {
     }
   }, [workspaceId]);
 
+  // The shared channel outlives a single render, so it calls through this ref
+  // instead of capturing one refresh closure per subscriber.
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+
   useEffect(() => {
     if (!workspaceId) {
       setGoals([]);
@@ -78,32 +130,16 @@ export function useGoals(workspaceId: string | undefined): UseGoalsResult {
     setLoading(true);
     void refresh();
 
-    // `supabase.channel(topic)` returns the EXISTING channel for the same topic, so
-    // the Goals tab, the detail screen and the form all attach to one channel. One
-    // screen unmounting must not tear the subscription out from under the others:
-    // every other hook instance holds a subscription ref for this exact channel.
+    // The Goals tab, the detail screen and the form all mount this hook for the
+    // same workspace: they share one channel and one binding (see above).
     const topic = `goals:${workspaceId}`;
-    const channel = supabase
-      .channel(topic)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'savings_goals', filter: `workspace_id=eq.${workspaceId}` },
-        () => {
-          void refresh();
-        }
-      )
-      .subscribe();
-
-    GOAL_CHANNEL_SUBSCRIBERS.set(topic, (GOAL_CHANNEL_SUBSCRIBERS.get(topic) ?? 0) + 1);
+    const listener = () => {
+      void refreshRef.current();
+    };
+    subscribeGoalChannel(topic, workspaceId, listener);
 
     return () => {
-      const remaining = (GOAL_CHANNEL_SUBSCRIBERS.get(topic) ?? 1) - 1;
-      if (remaining > 0) {
-        GOAL_CHANNEL_SUBSCRIBERS.set(topic, remaining);
-        return;
-      }
-      GOAL_CHANNEL_SUBSCRIBERS.delete(topic);
-      void supabase.removeChannel(channel);
+      unsubscribeGoalChannel(topic, listener);
     };
   }, [workspaceId, refresh]);
 
