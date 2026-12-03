@@ -53,7 +53,11 @@ import {
   type SettlementTransfer,
 } from '@/lib/debtSimplifier';
 import SavingsGoalCard from '@/components/SavingsGoalCard';
-import { computeEnvelopeBalance, type SavingsGoal } from '@/lib/envelopeAccounting';
+import ContributeSheet from '@/components/ContributeSheet';
+import GoalCelebration from '@/components/GoalCelebration';
+import { computeEnvelopeBalance } from '@/lib/envelopeAccounting';
+import { groupGoals, type Goal } from '@/lib/goals';
+import { useGoals } from '@/hooks/useGoals';
 import UpcomingBillsCard from '@/components/UpcomingBillsCard';
 import { getUrgentBills, type RecurringBill } from '@/lib/billReminderEngine';
 import { supabase } from '@/lib/supabase';
@@ -191,29 +195,22 @@ export default function HomeScreen() {
       },
     });
   }, [router]);
-  const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
+  const { goals: goalsRaw, refresh: refreshGoals } = useGoals(activeWorkspace?.id);
+  // Home shows only goals still worth acting on, in groupGoals order
+  // (active by nearest deadline, then overdue), never more than five.
+  const homeGoals = useMemo<Goal[]>(() => {
+    const grouped = groupGoals(goalsRaw);
+    return [...grouped.active, ...grouped.overdue].slice(0, 5);
+  }, [goalsRaw]);
 
-  useEffect(() => {
-    if (!activeWorkspace?.id) return;
-    let isMounted = true;
-    supabase
-      .from('savings_goals')
-      .select('*')
-      .eq('workspace_id', activeWorkspace.id)
-      .eq('is_achieved', false)
-      .then(({ data }) => {
-        if (isMounted && data) {
-          setSavingsGoals(data as SavingsGoal[]);
-        }
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, [activeWorkspace?.id]);
+  const [contributeGoal, setContributeGoal] = useState<Goal | null>(null);
+  const [celebrationGoal, setCelebrationGoal] = useState<Goal | null>(null);
 
+  // computeEnvelopeBalance filters is_achieved itself, so it takes every goal.
   const envelope = useMemo(() => {
-    return computeEnvelopeBalance(summary.income, summary.expense, savingsGoals);
-  }, [summary.income, summary.expense, savingsGoals]);
+    return computeEnvelopeBalance(summary.income, summary.expense, goalsRaw);
+  }, [summary.income, summary.expense, goalsRaw]);
+
   const [expenseSplits, setExpenseSplits] = useState<ExpenseSplit[]>([]);
 
   useEffect(() => {
@@ -298,8 +295,38 @@ export default function HomeScreen() {
   const handleRefresh = async () => {
     setRefreshing(true);
     await refetchTransactions();
+    await refreshGoals();
     setRefreshing(false);
   };
+
+  const handleAddGoal = useCallback(() => {
+    router.push({ pathname: '/goal-form' });
+  }, [router]);
+
+  const handleOpenGoal = useCallback(
+    (goal: Goal) => {
+      router.push({ pathname: '/goal/[id]', params: { id: goal.id } });
+    },
+    [router]
+  );
+
+  const handleContribute = useCallback((goal: Goal) => {
+    setContributeGoal(goal);
+  }, []);
+
+  const handleSeeAllGoals = useCallback(() => {
+    router.push('/(tabs)/goals');
+  }, [router]);
+
+  // A deposit that crosses the target celebrates right here on Home too.
+  // The sheet clears itself through onClose, so its closing animation is not cut short.
+  const handleContributed = useCallback(
+    (updated: Goal, crossedTarget: boolean) => {
+      if (crossedTarget) setCelebrationGoal(updated);
+      void refreshGoals();
+    },
+    [refreshGoals]
+  );
 
   const handleDelete = (id: string) => {
     const doDelete = async () => {
@@ -663,8 +690,8 @@ export default function HomeScreen() {
               </Text>
             )}
           </View>
-          {/* ENVELOPE SUB-BALANCES (Sprint 3) */}
-          {savingsGoals.length > 0 && (
+          {/* ENVELOPE SUB-BALANCES */}
+          {goalsRaw.length > 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', backgroundColor: 'rgba(0,0,0,0.18)', borderRadius: Radius.md, paddingHorizontal: 12, paddingVertical: 8, marginTop: 12 }}>
               <View>
                 <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.75)' }}>{t('readyToSpend')}</Text>
@@ -759,26 +786,16 @@ export default function HomeScreen() {
           </FadeSlideIn>
         )}
 
-        {/* SAVINGS GOALS (Sprint 3) */}
-        {savingsGoals.length > 0 && (
-          <FadeSlideIn delay={160}>
-            <SavingsGoalCard
-              goals={savingsGoals}
-              onContribute={(goal) => {
-                router.push({
-                  pathname: '/modal',
-                  params: {
-                    duplicateType: 'expense',
-                    duplicateAmount: '100000',
-                    duplicateCategory: 'Tabungan',
-                    duplicateDescription: `Nabung untuk ${goal.title}`,
-                    duplicateDate: new Date().toISOString().split('T')[0],
-                  },
-                });
-              }}
-            />
-          </FadeSlideIn>
-        )}
+        {/* SAVINGS GOALS (Savings Goals v2) */}
+        <FadeSlideIn delay={160}>
+          <SavingsGoalCard
+            goals={homeGoals}
+            onAddGoal={handleAddGoal}
+            onOpenGoal={handleOpenGoal}
+            onContribute={handleContribute}
+            onSeeAll={handleSeeAllGoals}
+          />
+        </FadeSlideIn>
 
         {/* SETTLE UP (Sprint 4) */}
         {simplifiedDebts.length > 0 && (
@@ -906,6 +923,23 @@ export default function HomeScreen() {
         visible={showNotifModal}
         onClose={() => setShowNotifModal(false)}
       />
+
+      {contributeGoal && (
+        <ContributeSheet
+          visible
+          goal={contributeGoal}
+          onClose={() => setContributeGoal(null)}
+          onDone={handleContributed}
+        />
+      )}
+
+      {celebrationGoal && (
+        <GoalCelebration
+          visible
+          goal={celebrationGoal}
+          onClose={() => setCelebrationGoal(null)}
+        />
+      )}
     </>
   );
 
@@ -1375,26 +1409,16 @@ export default function HomeScreen() {
                 )}
               </View>
 
-              {/* CARD 3: TARGET TABUNGAN (Sprint 3) */}
-              {savingsGoals.length > 0 && (
-                <View style={{ marginBottom: 16 }}>
-                  <SavingsGoalCard
-                    goals={savingsGoals}
-                    onContribute={(goal) => {
-                      router.push({
-                        pathname: '/modal',
-                        params: {
-                          duplicateType: 'expense',
-                          duplicateAmount: '100000',
-                          duplicateCategory: 'Tabungan',
-                          duplicateDescription: `Nabung untuk ${goal.title}`,
-                          duplicateDate: new Date().toISOString().split('T')[0],
-                        },
-                      });
-                    }}
-                  />
-                </View>
-              )}
+              {/* CARD 3: TARGET TABUNGAN (Savings Goals v2) */}
+              <View style={{ marginBottom: 16 }}>
+                <SavingsGoalCard
+                  goals={homeGoals}
+                  onAddGoal={handleAddGoal}
+                  onOpenGoal={handleOpenGoal}
+                  onContribute={handleContribute}
+                  onSeeAll={handleSeeAllGoals}
+                />
+              </View>
 
               {/* CARD 3: INSIGHT KEUANGAN BERSAMA OTTER */}
               <View style={s.desktopOtterCard}>
