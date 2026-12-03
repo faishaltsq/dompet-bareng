@@ -8,6 +8,8 @@
  * Pure TypeScript on purpose (no React Native / Supabase imports) so it is fully unit-tested.
  */
 
+import { computeGoalStatus } from '@/lib/goals';
+
 export type Lang = 'id' | 'en';
 
 export type OtterTx = {
@@ -29,6 +31,7 @@ export type OtterGoal = {
   title: string;
   target_amount: number;
   current_amount: number;
+  start_date?: string | null;
   target_date?: string | null;
   is_achieved?: boolean;
 };
@@ -470,7 +473,7 @@ export type OtterFacts = {
   month: { label: string; income: number; expense: number; daysElapsed: number; daysInMonth: number; dailyAvg: number; projected: number; safeDaily: number | null; budgetTotal: number; budgetSpent: number };
   leaks: Array<{ label: string; count: number; total: number }>;
   bills: Array<{ title: string; amount: number; due: string; daysLeft: number }>;
-  goals: Array<{ title: string; current: number; target: number; pct: number; targetDate?: string | null }>;
+  goals: Array<{ title: string; current: number; target: number; pct: number; perMonth: number | null; targetDate?: string | null }>;
   recent: TxRow[];
   /** More than one person records in this wallet: name who made each transaction. */
   shared: boolean;
@@ -718,13 +721,41 @@ export function buildFacts(plan: OtterPlan, data: OtterData): OtterFacts {
     .slice(0, 5);
   const goals = (data.goals ?? [])
     .filter(g => !g.is_achieved && Number(g.target_amount) > 0)
-    .map(g => ({
-      title: g.title,
-      current: Number(g.current_amount) || 0,
-      target: Number(g.target_amount),
-      pct: pct(Number(g.current_amount) || 0, Number(g.target_amount)),
-      targetDate: g.target_date,
-    }))
+    .map(g => {
+      const current = Number(g.current_amount) || 0;
+      const target = Number(g.target_amount);
+      // Pace needs only the money left and the days left; start_date merely shapes
+      // expectedPercent, so a row without one falls back to its own target date.
+      const summary = computeGoalStatus(
+        {
+          id: '',
+          workspace_id: '',
+          created_by: null,
+          title: g.title,
+          description: null,
+          target_amount: target,
+          current_amount: current,
+          start_date: g.start_date ?? g.target_date ?? today,
+          target_date: g.target_date ?? null,
+          icon: '',
+          color: '',
+          image_path: null,
+          is_achieved: Boolean(g.is_achieved),
+          achieved_at: null,
+          created_at: '',
+          updated_at: '',
+        },
+        today,
+      );
+      return {
+        title: g.title,
+        current,
+        target,
+        pct: pct(current, target),
+        perMonth: summary.status === 'active' ? summary.perMonthNeeded : null,
+        targetDate: g.target_date,
+      };
+    })
     .slice(0, 5);
 
   const recentPool = plan.type === 'all' ? scoped : focusTx;
@@ -789,6 +820,7 @@ const T: Record<Lang, Record<string, string>> = {
     untilEnd: 'sampai akhir bulan', leftAfter: 'perkiraan sisa', recapHead: 'Ringkasan', recentHead: 'Transaksi', perMember: 'Per anggota',
     leaksHead: 'Pengeluaran kecil yang sering muncul (30 hari)', noLeaks: 'Tidak ada pengeluaran kecil yang berulang 3 kali atau lebih dalam 30 hari terakhir.',
     billsHead: 'Tagihan terdekat', noBills: 'Tidak ada tagihan rutin yang jatuh tempo dalam 14 hari.', goalsHead: 'Target tabungan',
+    goalPace: 'butuh {amount}/bulan',
     noGoals: 'Belum ada target tabungan aktif.', walletLine: 'Saldo dompet saat ini', noBudget: 'Belum ada anggaran untuk bulan ini.',
     fullMonth: 'penuh', changes: 'Perubahan terbesar', tipOver: 'Catatan Otter: pengeluaran sudah melewati pemasukan di periode ini.',
     tipBudget: 'Catatan Otter: anggaran {c} sudah lewat.', tipUp: 'Catatan Otter: {p}% lebih boros dari {w}.',
@@ -809,6 +841,7 @@ const T: Record<Lang, Record<string, string>> = {
     untilEnd: 'until month-end', leftAfter: 'expected left', recapHead: 'Summary', recentHead: 'Transactions', perMember: 'By member',
     leaksHead: 'Small expenses that keep coming back (30 days)', noLeaks: 'No small expense repeated 3 or more times in the last 30 days.',
     billsHead: 'Bills due soon', noBills: 'No recurring bills due in the next 14 days.', goalsHead: 'Savings goals',
+    goalPace: 'needs {amount}/month',
     noGoals: 'No active savings goals yet.', walletLine: 'Current wallet balance', noBudget: 'No budgets set for this month.',
     fullMonth: 'full month', changes: 'Biggest changes', tipOver: 'Otter note: spending is above income in this period.',
     tipBudget: 'Otter note: the {c} budget is already exceeded.', tipUp: 'Otter note: {p}% more spending than {w}.',
@@ -839,6 +872,12 @@ function dueText(daysLeft: number, lang: Lang): string {
   if (daysLeft < 0) return `${T[lang].overdue} ${-daysLeft} ${T[lang].days}`;
   if (daysLeft === 0) return T[lang].dueToday;
   return `${daysLeft} ${T[lang].days} ${T[lang].dueIn}`;
+}
+
+/** "butuh Rp X/bulan" only for a goal that still has a deadline and is not overdue. */
+function goalPaceText(perMonth: number | null, lang: Lang): string {
+  if (perMonth == null) return '';
+  return `, ${T[lang].goalPace.replace('{amount}', formatRp(perMonth))}`;
 }
 
 function periodText(p: Period, today: string, lang: Lang): string {
@@ -909,7 +948,7 @@ export function formatFactsForPrompt(f: OtterFacts, maxChars = 4600): string {
   if (f.members.length > 1) sections.push(`${L.members}: ${f.members.map(m => `${clip(cleanDesc(m.name), 24)} ${L.expense} ${formatRp(m.expense)}, ${L.income} ${formatRp(m.income)} (${m.count} ${L.trx})`).join('; ')}`);
   if (f.leaks.length) sections.push(`${L.leaks}: ${f.leaks.map(l => `${clip(cleanDesc(l.label), 30)} ${l.count}x ${formatRp(l.total)}`).join('; ')}`);
   if (f.bills.length) sections.push(`${L.bills}: ${f.bills.map(b => `${clip(cleanDesc(b.title), 30)} ${formatRp(b.amount)} ${formatDay(b.due, lang)} (${dueText(b.daysLeft, lang)})`).join('; ')}`);
-  if (f.goals.length) sections.push(`${L.goals}: ${f.goals.map(g => `${clip(cleanDesc(g.title), 30)} ${formatRp(g.current)}/${formatRp(g.target)} (${g.pct}%)`).join('; ')}`);
+  if (f.goals.length) sections.push(`${L.goals}: ${f.goals.map(g => `${clip(cleanDesc(g.title), 30)} ${formatRp(g.current)}/${formatRp(g.target)} (${g.pct}%)${goalPaceText(g.perMonth, lang)}`).join('; ')}`);
   if (f.walletBalance !== undefined) sections.push(`${L.balance}: ${formatRp(f.walletBalance)}`);
   if (f.otherNoDesc.count) sections.push(`${L.otherNoDesc}: ${f.otherNoDesc.count} ${L.trx}, ${formatRp(f.otherNoDesc.total)}`);
   if (f.daily.length && f.daily.length <= 31) sections.push(`${L.daily}: ${f.daily.map(d => `${formatDay(d.date, lang)} ${formatRp(d.total)}`).join('; ')}`);
@@ -968,7 +1007,7 @@ export function answerFromFacts(f: OtterFacts): string {
   }
   if (has('goals')) {
     if (!f.goals.length) lead.push(L.noGoals);
-    else lead.push(`${L.goalsHead}:`, ...f.goals.slice(0, 3).map(g => `- ${g.title} ${formatRp(g.current)}/${formatRp(g.target)} (${g.pct}%)`));
+    else lead.push(`${L.goalsHead}:`, ...f.goals.slice(0, 3).map(g => `- ${g.title} ${formatRp(g.current)}/${formatRp(g.target)} (${g.pct}%)${goalPaceText(g.perMonth, lang)}`));
   }
   if (has('leaks') || (has('advice') && f.leaks.length)) {
     if (!f.leaks.length) lead.push(L.noLeaks);

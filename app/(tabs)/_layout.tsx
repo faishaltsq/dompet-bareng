@@ -57,6 +57,15 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="goals"
+        options={{
+          title: t('tabGoals'),
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="flag-outline" nameFocused="flag" color={color} active={focused} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="two"
         options={{
           title: t('tabSettings'),

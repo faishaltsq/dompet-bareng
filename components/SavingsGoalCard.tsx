@@ -3,30 +3,35 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Radius, Shadows } from '@/constants/theme';
 import { formatRupiah } from '@/lib/utils';
-import { type SavingsGoal, calculateGoalProgress } from '@/lib/envelopeAccounting';
 import { AnimatedProgressBar } from '@/components/Animated';
+import OtterMascot from '@/components/OtterMascot';
 import { useLanguage } from '@/context/LanguageContext';
+import { computeGoalStatus, pickGoalOtter, type Goal } from '@/lib/goals';
 
 export interface SavingsGoalCardProps {
-  goals: SavingsGoal[];
-  onAddGoal?: () => void;
-  onContribute?: (goal: SavingsGoal) => void;
+  goals: Goal[];
+  onAddGoal: () => void;
+  onOpenGoal: (goal: Goal) => void;
+  onContribute: (goal: Goal) => void;
+  onSeeAll: () => void;
+  /** Newest deposit per goal id ('YYYY-MM-DD' or ISO); a goal without one keeps the percent-only mood. */
+  lastContributionByGoal?: Record<string, string>;
 }
 
 export default function SavingsGoalCard({
   goals,
   onAddGoal,
+  onOpenGoal,
   onContribute,
+  onSeeAll,
+  lastContributionByGoal,
 }: SavingsGoalCardProps) {
   const { t } = useLanguage();
-  if (!goals || goals.length === 0) {
-    return null;
-  }
 
-  const activeGoals = goals.filter((g) => !g.is_achieved);
-  if (activeGoals.length === 0) {
-    return null;
-  }
+  // Achieved goals belong to the Goals tab; the home card is a nudge to keep going.
+  // Ordering is the caller's (groupGoals: active by deadline, then overdue).
+  const visibleGoals = (goals || []).filter((g) => !g.is_achieved);
+  const isEmpty = visibleGoals.length === 0;
 
   return (
     <View style={styles.card}>
@@ -36,57 +41,110 @@ export default function SavingsGoalCard({
             <Ionicons name="flag-outline" size={16} color={Colors.primary} />
           </View>
           <Text style={styles.headerTitle}>{t('savingsTarget')}</Text>
-          <View style={styles.countBadge}>
-            <Text style={styles.countBadgeText}>{activeGoals.length}</Text>
-          </View>
+          {!isEmpty && (
+            <View style={styles.countBadge}>
+              <Text style={styles.countBadgeText}>{visibleGoals.length}</Text>
+            </View>
+          )}
         </View>
 
-        {onAddGoal && (
-          <TouchableOpacity onPress={onAddGoal} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Text style={styles.addText}>+ Target Baru</Text>
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity
+          onPress={onAddGoal}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel={t('goalNew')}
+        >
+          <Text style={styles.addText}>+ {t('goalNew')}</Text>
+        </TouchableOpacity>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollList}>
-        {activeGoals.map((goal) => {
-          const progress = calculateGoalProgress(goal.current_amount, goal.target_amount);
+      {isEmpty ? (
+        <View style={styles.emptyBox}>
+          <OtterMascot variant="welcome" size="sm" animated={false} accessible={false} />
+          <Text style={styles.emptyText}>{t('goalEmptyCta')}</Text>
+          <TouchableOpacity
+            style={styles.emptyBtn}
+            onPress={onAddGoal}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={t('goalNew')}
+          >
+            <Ionicons name="add" size={14} color={Colors.textOnPrimary} />
+            <Text style={styles.emptyBtnText}>{t('goalNew')}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.scrollList}
+          >
+            {visibleGoals.map(goal => {
+              const summary = computeGoalStatus(goal);
+              const otter = pickGoalOtter(summary, lastContributionByGoal?.[goal.id] ?? null);
 
-          return (
-            <View key={goal.id} style={styles.goalItem}>
-              <View style={styles.goalTop}>
-                <Text style={styles.goalTitle} numberOfLines={1}>
-                  {goal.title}
-                </Text>
-                <Text style={styles.goalPercent}>{progress.percent}%</Text>
-              </View>
-
-              <View style={styles.progressWrap}>
-                <AnimatedProgressBar
-                  progress={progress.percent / 100}
-                  color={goal.color || Colors.primary}
-                />
-              </View>
-
-              <View style={styles.amountRow}>
-                <Text style={styles.currentAmount}>{formatRupiah(goal.current_amount)}</Text>
-                <Text style={styles.targetAmount}> / {formatRupiah(goal.target_amount)}</Text>
-              </View>
-
-              {onContribute && (
+              return (
                 <TouchableOpacity
-                  style={styles.contributeBtn}
-                  onPress={() => onContribute(goal)}
-                  activeOpacity={0.8}
+                  key={goal.id}
+                  style={styles.goalItem}
+                  onPress={() => onOpenGoal(goal)}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel={goal.title}
                 >
-                  <Ionicons name="add" size={14} color="#FFFFFF" style={{ marginRight: 2 }} />
-                  <Text style={styles.contributeBtnText}>Nabung</Text>
+                  <View style={styles.goalTop}>
+                    <Text style={styles.goalTitle} numberOfLines={1}>
+                      {goal.title}
+                    </Text>
+                    <OtterMascot
+                      variant={otter.variant}
+                      size="sm"
+                      animated={false}
+                      accessible={false}
+                    />
+                  </View>
+
+                  <View style={styles.progressWrap}>
+                    <AnimatedProgressBar
+                      progress={summary.percent}
+                      color={goal.color || Colors.primary}
+                    />
+                  </View>
+
+                  <View style={styles.amountRow}>
+                    <Text style={styles.currentAmount}>{formatRupiah(goal.current_amount)}</Text>
+                    <Text style={styles.targetAmount}> / {formatRupiah(goal.target_amount)}</Text>
+                    <Text style={styles.goalPercent}>{summary.percent}%</Text>
+                  </View>
+
+                  <TouchableOpacity
+                    style={styles.contributeBtn}
+                    onPress={() => onContribute(goal)}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('goalDeposit')}
+                  >
+                    <Ionicons name="add" size={14} color="#FFFFFF" style={{ marginRight: 2 }} />
+                    <Text style={styles.contributeBtnText}>{t('goalDeposit')}</Text>
+                  </TouchableOpacity>
                 </TouchableOpacity>
-              )}
-            </View>
-          );
-        })}
-      </ScrollView>
+              );
+            })}
+          </ScrollView>
+
+          <TouchableOpacity
+            style={styles.seeAllBtn}
+            onPress={onSeeAll}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={t('goalSeeAll')}
+          >
+            <Text style={styles.seeAllText}>{t('goalSeeAll')}</Text>
+            <Ionicons name="arrow-forward" size={13} color={Colors.primary} />
+          </TouchableOpacity>
+        </>
+      )}
     </View>
   );
 }
@@ -140,6 +198,33 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.primary,
   },
+  emptyBox: {
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 6,
+  },
+  emptyText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textMuted,
+    textAlign: 'center',
+  },
+  emptyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.full,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginTop: 2,
+    ...Shadows.clayButton,
+  },
+  emptyBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textOnPrimary,
+  },
   scrollList: {
     gap: 12,
     paddingRight: 8,
@@ -155,7 +240,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 4,
+    minHeight: 48,
   },
   goalTitle: {
     fontSize: 13,
@@ -163,11 +249,6 @@ const styles = StyleSheet.create({
     color: Colors.textDark,
     flex: 1,
     marginRight: 6,
-  },
-  goalPercent: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.primary,
   },
   progressWrap: {
     marginVertical: 4,
@@ -185,6 +266,12 @@ const styles = StyleSheet.create({
   targetAmount: {
     fontSize: 11,
     color: Colors.textMuted,
+    flex: 1,
+  },
+  goalPercent: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.primary,
   },
   contributeBtn: {
     flexDirection: 'row',
@@ -199,5 +286,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  seeAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    marginTop: 12,
+    paddingVertical: 6,
+  },
+  seeAllText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primary,
   },
 });

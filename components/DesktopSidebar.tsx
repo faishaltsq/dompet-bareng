@@ -25,6 +25,7 @@ export default function DesktopSidebar() {
 
   const isHomeActive = pathname === '/' || pathname === '/(tabs)' || pathname === '/(tabs)/index';
   const isStatsActive = pathname.includes('statistics');
+  const isGoalsActive = pathname.includes('goal');
   const isSettingsActive = pathname.includes('two');
 
   interface NavItemData {
@@ -49,6 +50,13 @@ export default function DesktopSidebar() {
       icon: isStatsActive ? 'bar-chart' : 'bar-chart-outline',
       active: isStatsActive,
       onPress: () => router.push('/(tabs)/statistics'),
+    },
+    {
+      key: 'goals',
+      label: t('tabGoals') || 'Goals',
+      icon: isGoalsActive ? 'flag' : 'flag-outline',
+      active: isGoalsActive,
+      onPress: () => router.push('/(tabs)/goals'),
     },
     {
       key: 'settings',

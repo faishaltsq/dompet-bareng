@@ -2,36 +2,54 @@ import { describe, it, expect } from 'vitest';
 import {
   computeEnvelopeBalance,
   calculateGoalProgress,
-  getGoalOtterMood,
   type SavingsGoal,
 } from '@/lib/envelopeAccounting';
 
+function makeGoal(partial: Partial<SavingsGoal>): SavingsGoal {
+  return {
+    id: 'goal-1',
+    workspace_id: 'ws-1',
+    created_by: 'user-1',
+    title: 'Dana Darurat',
+    description: null,
+    target_amount: 10000000,
+    current_amount: 3000000,
+    start_date: '2026-01-01',
+    target_date: '2026-12-31',
+    icon: 'flag-outline',
+    color: '#FF8A65',
+    image_path: null,
+    is_achieved: false,
+    achieved_at: null,
+    created_at: '2026-01-01T00:00:00+07:00',
+    updated_at: '2026-01-01T00:00:00+07:00',
+    ...partial,
+  };
+}
+
 describe('envelopeAccounting', () => {
   const sampleGoals: SavingsGoal[] = [
-    {
+    makeGoal({
       id: 'g-1',
-      workspace_id: 'ws-1',
       title: 'Dana Darurat',
       target_amount: 10000000,
       current_amount: 3000000,
       is_achieved: false,
-    },
-    {
+    }),
+    makeGoal({
       id: 'g-2',
-      workspace_id: 'ws-1',
       title: 'Liburan Akhir Tahun',
       target_amount: 5000000,
       current_amount: 2000000,
       is_achieved: false,
-    },
-    {
+    }),
+    makeGoal({
       id: 'g-3',
-      workspace_id: 'ws-1',
       title: 'Beli Sepeda (Achieved)',
       target_amount: 4000000,
       current_amount: 4000000,
       is_achieved: true, // Already achieved, not reserving active balance
-    },
+    }),
   ];
 
   describe('computeEnvelopeBalance', () => {
@@ -72,15 +90,6 @@ describe('envelopeAccounting', () => {
       expect(progress.percent).toBe(100);
       expect(progress.isCompleted).toBe(true);
       expect(progress.remainingAmount).toBe(0);
-    });
-  });
-
-  describe('getGoalOtterMood', () => {
-    it('returns suitable mascot mood depending on percentage', () => {
-      expect(getGoalOtterMood(100)).toBe('rich');
-      expect(getGoalOtterMood(75)).toBe('happy');
-      expect(getGoalOtterMood(30)).toBe('thinking');
-      expect(getGoalOtterMood(5)).toBe('reminder');
     });
   });
 });

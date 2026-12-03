@@ -1,0 +1,436 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { create, act } from 'react-test-renderer';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import GoalOtterHero from '../../components/GoalOtterHero';
+import GoalListItem from '../../components/GoalListItem';
+import ContributeSheet from '../../components/ContributeSheet';
+import GoalCelebration from '../../components/GoalCelebration';
+import { computeGoalStatus, pickGoalOtter, localToday, type Goal } from '../goals';
+
+declare const global: { IS_REACT_ACT_ENVIRONMENT?: boolean };
+global.IS_REACT_ACT_ENVIRONMENT = true;
+
+const ROOT = join(__dirname, '..', '..');
+const read = (p: string) => readFileSync(join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
+
+const harness = vi.hoisted(() => ({
+  addContribution: vi.fn(),
+  resolveGoalImageUrl: vi.fn(),
+}));
+
+vi.mock('react-native', () => ({
+  View: 'View',
+  Text: 'Text',
+  Image: 'Image',
+  Modal: 'Modal',
+  TextInput: 'TextInput',
+  TouchableOpacity: 'TouchableOpacity',
+  Pressable: 'Pressable',
+  StyleSheet: { create: (s: unknown) => s, flatten: (s: unknown) => s ?? {}, absoluteFill: {} },
+  Platform: { OS: 'ios', select: (obj: any) => obj.ios },
+}));
+
+vi.mock('@expo/vector-icons', () => ({
+  Ionicons: 'Ionicons',
+}));
+
+vi.mock('expo-router', () => ({
+  useIsFocused: () => true,
+}));
+
+vi.mock('@/components/OtterMascot', () => ({
+  default: 'OtterMascot',
+  MASCOT_SOURCES: {},
+  SIZE_MAP: {},
+}));
+
+vi.mock('@/components/Animated', () => ({
+  AnimatedProgressBar: (props: any) => React.createElement('AnimatedProgressBar', props),
+}));
+
+vi.mock('@/components/ClayButton', () => ({
+  default: (props: any) => React.createElement('ClayButton', props),
+}));
+
+vi.mock('@/components/SwipeableModal', () => ({
+  default: ({ visible, children }: { visible: boolean; children?: React.ReactNode }) =>
+    visible ? React.createElement('SwipeableModal', null, children) : null,
+}));
+
+vi.mock('@/context/LanguageContext', () => ({
+  useLanguage: () => ({
+    t: (key: string) => {
+      const templates: Record<string, string> = {
+        goalOtterBehind: 'Agak ketinggalan nih, butuh {amount}/bulan',
+        goalPerMonth: '{amount}/bulan lagi',
+        goalDaysLeft: '{n} hari lagi',
+      };
+      return templates[key] ?? key;
+    },
+    language: 'id',
+  }),
+}));
+
+vi.mock('@/lib/goalImages', () => ({
+  resolveGoalImageUrl: harness.resolveGoalImageUrl,
+}));
+
+vi.mock('@/lib/goalsApi', () => ({
+  addContribution: harness.addContribution,
+  GOAL_TARGET_MAX: 1_000_000_000_000,
+}));
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function addDays(dateKey: string, days: number): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  return `${shifted.getUTCFullYear()}-${pad2(shifted.getUTCMonth() + 1)}-${pad2(shifted.getUTCDate())}`;
+}
+
+function makeGoal(partial: Partial<Goal> = {}): Goal {
+  return {
+    id: 'goal-1',
+    workspace_id: 'ws-1',
+    created_by: 'user-1',
+    title: 'Dana Darurat',
+    description: null,
+    target_amount: 10000000,
+    current_amount: 0,
+    start_date: '2026-01-01',
+    target_date: null,
+    icon: 'flag-outline',
+    color: '#9E6747',
+    image_path: null,
+    is_achieved: false,
+    achieved_at: null,
+    created_at: '2026-01-01T00:00:00+07:00',
+    updated_at: '2026-01-01T00:00:00+07:00',
+    ...partial,
+  };
+}
+
+beforeEach(() => {
+  harness.addContribution.mockReset();
+  harness.resolveGoalImageUrl.mockReset();
+  harness.resolveGoalImageUrl.mockResolvedValue(null);
+});
+
+describe('GoalOtterHero', () => {
+  it('renders OtterMascot with the variant pickGoalOtter chooses', async () => {
+    const overdue = makeGoal({ target_date: addDays(localToday(), -5) });
+    const summary = computeGoalStatus(overdue);
+    const expected = pickGoalOtter(summary, null);
+
+    let renderer: any;
+    await act(async () => {
+      renderer = create(React.createElement(GoalOtterHero, { goal: overdue, lastContributionDate: null }));
+    });
+
+    const otter = renderer.root.findByType('OtterMascot');
+    expect(otter.props.variant).toBe(expected.variant);
+    expect(otter.props.variant).toBe('crying');
+    expect(JSON.stringify(renderer.toJSON())).toContain('goalOtterOverdue');
+  });
+
+  it('shows the per-month line for an active goal, with the amount filled in', async () => {
+    const today = localToday();
+    const goal = makeGoal({
+      start_date: addDays(today, -300),
+      target_date: addDays(today, 300),
+      current_amount: 1000000,
+    });
+
+    let renderer: any;
+    await act(async () => {
+      renderer = create(React.createElement(GoalOtterHero, { goal, lastContributionDate: addDays(today, -1) }));
+    });
+
+    // 9jt remaining over ceil(300/30)=10 months -> 900.000/bulan
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain('Rp 900.000/bulan lagi');
+    expect(json).toContain('Agak ketinggalan nih, butuh Rp 900.000/bulan');
+    expect(renderer.root.findByType('OtterMascot').props.variant).toBe('reminder');
+  });
+
+  it('hides the per-month line once the deadline passed or the goal is achieved', async () => {
+    const overdue = makeGoal({ target_date: addDays(localToday(), -3), current_amount: 2000000 });
+    let overdueRenderer: any;
+    await act(async () => {
+      overdueRenderer = create(React.createElement(GoalOtterHero, { goal: overdue, lastContributionDate: null }));
+    });
+    expect(JSON.stringify(overdueRenderer.toJSON())).not.toContain('/bulan lagi');
+
+    const achieved = makeGoal({ current_amount: 10500000, is_achieved: true, achieved_at: '2026-12-01T10:00:00+07:00' });
+    let achievedRenderer: any;
+    await act(async () => {
+      achievedRenderer = create(React.createElement(GoalOtterHero, { goal: achieved, lastContributionDate: null }));
+    });
+    const achievedJson = JSON.stringify(achievedRenderer.toJSON());
+    expect(achievedJson).not.toContain('/bulan lagi');
+    expect(achievedJson).toContain('goalOtterAchieved');
+    expect(achievedRenderer.root.findByType('OtterMascot').props.variant).toBe('rich');
+  });
+});
+
+describe('GoalListItem', () => {
+  it('shows the overdue badge and a crying otter for an overdue goal', async () => {
+    const goal = makeGoal({ target_date: addDays(localToday(), -10), current_amount: 1000000 });
+
+    let renderer: any;
+    await act(async () => {
+      renderer = create(React.createElement(GoalListItem, { goal, onPress: vi.fn() }));
+    });
+
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain('goalsOverdue');
+    expect(json).not.toContain('goalsAchieved');
+    expect(renderer.root.findByType('OtterMascot').props.variant).toBe('crying');
+  });
+
+  it('falls back to the goal colour and icon when there is no picture', async () => {
+    const goal = makeGoal({ icon: 'airplane-outline', color: '#426B94' });
+
+    let renderer: any;
+    await act(async () => {
+      renderer = create(React.createElement(GoalListItem, { goal, onPress: vi.fn() }));
+    });
+
+    const icon = renderer.root.findByType('Ionicons');
+    expect(icon.props.name).toBe('airplane-outline');
+    expect(harness.resolveGoalImageUrl).not.toHaveBeenCalled();
+
+    const pressTarget = renderer.root.findAll(
+      (node: any) => node.props?.accessibilityRole === 'button' && typeof node.props?.onPress === 'function'
+    )[0];
+    expect(JSON.stringify(renderer.toJSON())).toContain('goalsActive');
+    expect(pressTarget).toBeDefined();
+  });
+
+  it('renders the signed image when the goal has one', async () => {
+    const goal = makeGoal({ image_path: 'ws-1/goal-1.jpg' });
+    harness.resolveGoalImageUrl.mockResolvedValue('https://signed.invalid/goal');
+
+    let renderer: any;
+    await act(async () => {
+      renderer = create(React.createElement(GoalListItem, { goal, onPress: vi.fn() }));
+    });
+
+    expect(harness.resolveGoalImageUrl).toHaveBeenCalledWith('ws-1/goal-1.jpg');
+    const image = renderer.root.findByType('Image');
+    expect(image.props.source).toEqual({ uri: 'https://signed.invalid/goal' });
+  });
+});
+
+describe('ContributeSheet', () => {
+  async function renderSheet(goal: Goal, onDone = vi.fn(), onClose = vi.fn()) {
+    let renderer: any;
+    await act(async () => {
+      renderer = create(
+        React.createElement(ContributeSheet, { visible: true, goal, onClose, onDone })
+      );
+    });
+    return { renderer, onDone, onClose };
+  }
+
+  function findWithdrawToggle(renderer: any) {
+    return renderer.root.findAll((node: any) => node.props?.accessibilityLabel === 'goalWithdraw')[0];
+  }
+
+  function findAmountInput(renderer: any) {
+    return renderer.root.findAll((node: any) => node.props?.placeholder === '0')[0];
+  }
+
+  it('disables the submit button when a withdrawal exceeds the goal balance', async () => {
+    const goal = makeGoal({ current_amount: 100000, target_amount: 1000000, is_achieved: false });
+    const { renderer } = await renderSheet(goal);
+
+    expect(renderer.root.findByType('ClayButton').props.disabled).toBe(true);
+
+    await act(async () => {
+      findWithdrawToggle(renderer).props.onPress();
+    });
+    await act(async () => {
+      findAmountInput(renderer).props.onChangeText('150000');
+    });
+
+    expect(renderer.root.findByType('ClayButton').props.disabled).toBe(true);
+
+    await act(async () => {
+      findAmountInput(renderer).props.onChangeText('50000');
+    });
+    expect(renderer.root.findByType('ClayButton').props.disabled).toBe(false);
+  });
+
+  it('reports a crossed target and the updated goal when a deposit reaches the target', async () => {
+    const goal = makeGoal({ current_amount: 950000, target_amount: 1000000, is_achieved: false });
+    const updated = makeGoal({
+      current_amount: 1000000,
+      is_achieved: true,
+      achieved_at: '2026-12-03T10:00:00+07:00',
+    });
+    harness.addContribution.mockResolvedValue(updated);
+
+    const { renderer, onDone, onClose } = await renderSheet(goal);
+
+    await act(async () => {
+      findAmountInput(renderer).props.onChangeText('50000');
+    });
+    await act(async () => {
+      await renderer.root.findByType('ClayButton').props.onPress();
+    });
+
+    expect(harness.addContribution).toHaveBeenCalledWith(goal.id, 50000, 'deposit', undefined);
+    expect(onDone).toHaveBeenCalledWith(updated, true);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('does not flag a crossed target when the goal was already achieved', async () => {
+    const goal = makeGoal({ current_amount: 1000000, target_amount: 1000000, is_achieved: true });
+    harness.addContribution.mockResolvedValue(goal);
+
+    const { renderer, onDone } = await renderSheet(goal);
+
+    await act(async () => {
+      findAmountInput(renderer).props.onChangeText('25000');
+    });
+    await act(async () => {
+      await renderer.root.findByType('ClayButton').props.onPress();
+    });
+
+    expect(onDone).toHaveBeenCalledWith(goal, false);
+  });
+
+  it('shows i18n-key errors through t() and generic failures through the shared error copy', async () => {
+    const goal = makeGoal({ current_amount: 500000 });
+    const { renderer } = await renderSheet(goal);
+    harness.addContribution.mockRejectedValueOnce(new Error('goalErrWithdrawTooMuch'));
+
+    await act(async () => {
+      findAmountInput(renderer).props.onChangeText('100000');
+    });
+    await act(async () => {
+      await renderer.root.findByType('ClayButton').props.onPress();
+    });
+    expect(JSON.stringify(renderer.toJSON())).toContain('goalErrWithdrawTooMuch');
+
+    harness.addContribution.mockRejectedValueOnce(new Error('network down'));
+    await act(async () => {
+      await renderer.root.findByType('ClayButton').props.onPress();
+    });
+    expect(JSON.stringify(renderer.toJSON())).toContain('alertSystemError');
+  });
+});
+
+describe('GoalCelebration', () => {
+  it('renders the rich otter, the achievement speech and the CTA', async () => {
+    const goal = makeGoal({ current_amount: 10000000, is_achieved: true });
+
+    let renderer: any;
+    await act(async () => {
+      renderer = create(React.createElement(GoalCelebration, { visible: true, goal, onClose: vi.fn() }));
+    });
+
+    const otter = renderer.root.findByType('OtterMascot');
+    expect(otter.props.variant).toBe('rich');
+    expect(otter.props.size).toBe('xl');
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain('goalCelebrateCta');
+    expect(json).toContain('goalOtterAchieved');
+  });
+
+  it('renders nothing while hidden', async () => {
+    const goal = makeGoal({ is_achieved: true });
+
+    let renderer: any;
+    await act(async () => {
+      renderer = create(React.createElement(GoalCelebration, { visible: false, goal, onClose: vi.fn() }));
+    });
+
+    expect(renderer.toJSON()).toBeNull();
+  });
+
+  it('keeps the confetti budget finite and skips it under reduced motion', () => {
+    const src = read('components/GoalCelebration.tsx');
+
+    expect(src).not.toMatch(/withRepeat\(/);
+    expect(src).toContain('useReducedMotion');
+    expect(src).toContain('!shouldReduceMotion &&');
+
+    const duration = Number(src.match(/CONFETTI_DURATION\s*=\s*(\d+)/)?.[1]);
+    const stagger = Number(src.match(/CONFETTI_STAGGER\s*=\s*(\d+)/)?.[1]);
+    const pieces = Number(src.match(/CONFETTI_PIECES\s*=\s*Array\.from\(\s*\{\s*length:\s*(\d+)/)?.[1]);
+
+    expect(Number.isFinite(duration)).toBe(true);
+    expect(Number.isFinite(stagger)).toBe(true);
+    expect(Number.isFinite(pieces)).toBe(true);
+    expect(duration + stagger * (pieces - 1)).toBeLessThanOrEqual(1500);
+  });
+});
+
+describe('goal copy', () => {
+  const src = read('context/LanguageContext.tsx');
+  const idBlock = src.slice(src.indexOf('  id: {'), src.indexOf('  en: {'));
+  const enBlock = src.slice(src.indexOf('  en: {'), src.indexOf('export type TranslationKey'));
+
+  const GOAL_KEYS = [
+    'tabGoals',
+    'goalsActive',
+    'goalsAchieved',
+    'goalsOverdue',
+    'goalNew',
+    'goalDeposit',
+    'goalWithdraw',
+    'goalPerMonth',
+    'goalDaysLeft',
+    'goalOtterAchieved',
+    'goalOtterOverdue',
+    'goalOtterFresh',
+    'goalOtterSleepy',
+    'goalOtterUrgent',
+    'goalOtterBehind',
+    'goalOtterAhead',
+    'goalOtterOnTrack',
+    'goalOtterNoDeadline',
+    'goalErrTitle',
+    'goalErrAmount',
+    'goalErrDates',
+    'goalErrWithdrawTooMuch',
+    'goalImageFailed',
+    'goalEmptyActive',
+    'goalEmptyAchieved',
+    'goalEmptyOverdue',
+    'goalCelebrateCta',
+    'goalNotePlaceholder',
+  ];
+
+  it('defines every goal copy key in both languages', () => {
+    const missing: string[] = [];
+    for (const key of GOAL_KEYS) {
+      if (!new RegExp(`^\\s{4}${key}:`, 'm').test(idBlock)) missing.push(`id:${key}`);
+      if (!new RegExp(`^\\s{4}${key}:`, 'm').test(enBlock)) missing.push(`en:${key}`);
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('keeps the exact copy from the plan', () => {
+    expect(src).toContain("goalPerMonth: '{amount}/bulan lagi'");
+    expect(src).toContain("goalPerMonth: '{amount}/month to go'");
+    expect(src).toContain("goalDaysLeft: '{n} hari lagi'");
+    expect(src).toContain("goalDaysLeft: '{n} days left'");
+    expect(src).toContain("goalOtterBehind: 'Agak ketinggalan nih, butuh {amount}/bulan'");
+    expect(src).toContain("goalOtterBehind: 'A bit behind — you need {amount}/month'");
+    expect(src).toContain("goalErrWithdrawTooMuch: 'Saldo goal tidak cukup untuk ditarik'");
+    expect(src).toContain("goalErrWithdrawTooMuch: 'Not enough saved in this goal to withdraw'");
+    expect(src).toContain("goalCelebrateCta: 'Mantap!'");
+    expect(src).toContain("goalCelebrateCta: 'Awesome!'");
+    expect(src).toContain("goalNotePlaceholder: 'Catatan (opsional)'");
+    expect(src).toContain("goalNotePlaceholder: 'Note (optional)'");
+    expect(src).toContain('goalOtterAchieved:');
+    expect(src).toContain('goalOtterAchieved');
+  });
+});
