@@ -195,7 +195,7 @@ export default function HomeScreen() {
       },
     });
   }, [router]);
-  const { goals: goalsRaw, refresh: refreshGoals } = useGoals(activeWorkspace?.id);
+  const { goals: goalsRaw, lastContributionByGoal, refresh: refreshGoals } = useGoals(activeWorkspace?.id);
   // Home shows only goals still worth acting on, in groupGoals order
   // (active by nearest deadline, then overdue), never more than five.
   const homeGoals = useMemo<Goal[]>(() => {
@@ -794,6 +794,7 @@ export default function HomeScreen() {
             onOpenGoal={handleOpenGoal}
             onContribute={handleContribute}
             onSeeAll={handleSeeAllGoals}
+            lastContributionByGoal={lastContributionByGoal}
           />
         </FadeSlideIn>
 
@@ -1417,6 +1418,7 @@ export default function HomeScreen() {
                   onOpenGoal={handleOpenGoal}
                   onContribute={handleContribute}
                   onSeeAll={handleSeeAllGoals}
+                  lastContributionByGoal={lastContributionByGoal}
                 />
               </View>
 

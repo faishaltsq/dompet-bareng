@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import renderer, { act } from 'react-test-renderer';
 import FinancialHeroCard from '../../components/FinancialHeroCard';
 import SavingsGoalCard from '../../components/SavingsGoalCard';
-import { computeGoalStatus, pickGoalOtter, type Goal } from '../goals';
+import { computeGoalStatus, localToday, pickGoalOtter, type Goal } from '../goals';
 
 function makeGoal(partial: Partial<Goal>): Goal {
   return {
@@ -190,5 +190,28 @@ describe('FinancialHeroCard and SavingsGoalCard components', () => {
     });
 
     expect(onSeeAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the sleepy otter when a goal last got money 40 days ago', () => {
+    const today = localToday();
+    const fortyDaysAgo = new Date();
+    fortyDaysAgo.setDate(fortyDaysAgo.getDate() - 40);
+    const lastContributionDate = localToday(fortyDaysAgo);
+
+    // A far deadline keeps this case about the deposit date, not about the clock.
+    const goal = makeGoal({ id: 'g-sleepy', title: 'Liburan', current_amount: 2000000, target_date: '2035-12-31' });
+
+    const rendered = render(
+      React.createElement(SavingsGoalCard, {
+        goals: [goal],
+        ...noopProps,
+        lastContributionByGoal: { [goal.id]: lastContributionDate },
+      })
+    );
+
+    const otter = findOtters(rendered)[0];
+    expect(otter.props.variant).toBe('sleeping');
+    // The date really is the reason: without it the same goal is not sleepy.
+    expect(pickGoalOtter(computeGoalStatus(goal, today), null, today).variant).not.toBe('sleeping');
   });
 });

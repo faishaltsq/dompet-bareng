@@ -14,6 +14,8 @@ export interface SavingsGoalCardProps {
   onOpenGoal: (goal: Goal) => void;
   onContribute: (goal: Goal) => void;
   onSeeAll: () => void;
+  /** Newest deposit per goal id ('YYYY-MM-DD' or ISO); a goal without one keeps the percent-only mood. */
+  lastContributionByGoal?: Record<string, string>;
 }
 
 export default function SavingsGoalCard({
@@ -22,6 +24,7 @@ export default function SavingsGoalCard({
   onOpenGoal,
   onContribute,
   onSeeAll,
+  lastContributionByGoal,
 }: SavingsGoalCardProps) {
   const { t } = useLanguage();
 
@@ -79,7 +82,7 @@ export default function SavingsGoalCard({
           >
             {visibleGoals.map(goal => {
               const summary = computeGoalStatus(goal);
-              const otter = pickGoalOtter(summary, null);
+              const otter = pickGoalOtter(summary, lastContributionByGoal?.[goal.id] ?? null);
 
               return (
                 <TouchableOpacity
