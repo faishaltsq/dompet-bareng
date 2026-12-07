@@ -183,15 +183,14 @@ export default function HomeScreen() {
   }, [recurringBills]);
 
   const handlePayAndRecordBill = useCallback((bill: RecurringBill) => {
-    const today = new Date().toISOString().split('T')[0];
+    // The modal records today's date itself, so only the form fields travel as params.
     router.push({
       pathname: '/modal',
       params: {
-        duplicateType: 'expense',
-        duplicateAmount: String(bill.amount),
-        duplicateCategory: bill.category,
-        duplicateDescription: `Pembayaran ${bill.title}`,
-        duplicateDate: today,
+        type: 'expense',
+        amount: String(bill.amount),
+        category: bill.category,
+        description: `Pembayaran ${bill.title}`,
       },
     });
   }, [router]);
@@ -267,15 +266,14 @@ export default function HomeScreen() {
   }, [expenseSplits]);
 
   const handleSettleUp = useCallback((transfer: SettlementTransfer) => {
-    const today = new Date().toISOString().split('T')[0];
     router.push({
       pathname: '/modal',
       params: {
-        duplicateType: 'expense',
-        duplicateAmount: String(transfer.amount),
-        duplicateCategory: 'Patungan',
-        duplicateDescription: `Pelunasan: ${transfer.fromName} ke ${transfer.toName}`,
-        duplicateDate: today,
+        type: 'expense',
+        amount: String(transfer.amount),
+        // 'Patungan' is not a stored category; the ledger row belongs to a real one.
+        category: 'Lainnya',
+        description: `Pelunasan: ${transfer.fromName} ke ${transfer.toName}`,
       },
     });
   }, [router]);

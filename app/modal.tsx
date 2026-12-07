@@ -29,6 +29,7 @@ import {
   type ScannedTransaction,
 } from '@/lib/transactionInput.cjs';
 import { scanTransactionImage } from '@/lib/gemini';
+import { resolveModalPrefill } from '@/lib/modalPrefill';
 import { uploadPrivateReceipt } from '@/lib/receipts';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, formatCurrencyInput, parseCurrencyInput } from '@/lib/utils';
 import { Colors, Shadows, Radius } from '@/constants/theme';
@@ -90,25 +91,20 @@ export default function AddTransactionModal() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t, language } = useLanguage();
-  const params = useLocalSearchParams<{
-    type?: string;
-    amount?: string;
-    category?: string;
-    description?: string;
-  }>();
+  const params = useLocalSearchParams();
   const { addTransaction, uploadReceiptImage, activeWorkspace } = useWorkspace();
   const { user } = useAuth();
   const scrollRef = useRef<ScrollView>(null);
 
-  const initType = params.type === 'income' ? 'income' : 'expense';
-  const [type, setType] = useState<'expense' | 'income'>(initType);
+  // Resolve once on mount: bill/settle-up links carry the form's starting values, and a later
+  // background param update must not overwrite what the user has typed since.
+  const [prefill] = useState(() => resolveModalPrefill(params));
+  const [type, setType] = useState<'expense' | 'income'>(prefill.type);
   const [amount, setAmount] = useState(
-    params.amount ? formatCurrencyInput(params.amount) : ''
+    prefill.amountInput ? formatCurrencyInput(prefill.amountInput) : ''
   );
-  const [category, setCategory] = useState<string>(
-    params.category ?? (initType === 'expense' ? EXPENSE_CATEGORIES[0] : INCOME_CATEGORIES[0])
-  );
-  const [description, setDescription] = useState(params.description ?? '');
+  const [category, setCategory] = useState<string>(prefill.category);
+  const [description, setDescription] = useState(prefill.description);
   const [receiptUri, setReceiptUri] = useState<string | null>(null);
   const [receiptBase64, setReceiptBase64] = useState<string | null>(null);
   const [inspectedImage, setInspectedImage] = useState<ReceiptImage | null>(null);
@@ -468,7 +464,7 @@ export default function AddTransactionModal() {
               keyboardType="numeric"
               value={amount}
               onChangeText={handleAmountChange}
-              autoFocus={!params.amount}
+              autoFocus={!prefill.amountInput}
             />
           </Animated.View>
 
