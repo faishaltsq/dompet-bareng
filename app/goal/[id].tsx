@@ -24,13 +24,16 @@ import OtterMascot from '@/components/OtterMascot';
 import GoalOtterHero from '@/components/GoalOtterHero';
 import ContributeSheet from '@/components/ContributeSheet';
 import GoalCelebration from '@/components/GoalCelebration';
+import GoalContributors from '@/components/GoalContributors';
 import SwipeableModal from '@/components/SwipeableModal';
 import { supabase } from '@/lib/supabase';
 import {
   deleteContribution,
   deleteGoal,
+  listContributionLedger,
   listContributions,
   type GoalContribution,
+  type LedgerRow,
 } from '@/lib/goalsApi';
 import { resolveGoalImageUrl } from '@/lib/goalImages';
 import { computeGoalStatus, localToday, type Goal } from '@/lib/goals';
@@ -99,6 +102,7 @@ export default function GoalDetailScreen() {
   const goal = useMemo(() => goals.find(row => row.id === goalId) ?? null, [goals, goalId]);
 
   const [contributions, setContributions] = useState<GoalContribution[]>([]);
+  const [ledger, setLedger] = useState<LedgerRow[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [members, setMembers] = useState<Record<string, MemberName>>({});
   const [sheetVisible, setSheetVisible] = useState(false);
@@ -114,18 +118,20 @@ export default function GoalDetailScreen() {
   const loadHistory = useCallback(async () => {
     if (!goalId) {
       setContributions([]);
+      setLedger([]);
       setLoadingHistory(false);
       return;
     }
-    try {
-      const rows = await listContributions(goalId);
-      setContributions(rows);
-    } catch {
-      // History is secondary: the goal itself still renders, and pull-to-refresh retries.
-      setContributions([]);
-    } finally {
-      setLoadingHistory(false);
-    }
+    // The page of 100 rows is for display; the ledger is the full source for the
+    // per-member totals, so both are fetched side by side and either may fail
+    // without hiding the other.
+    const [historyRows, ledgerRows] = await Promise.all([
+      listContributions(goalId).catch(() => [] as GoalContribution[]),
+      listContributionLedger(goalId).catch(() => [] as LedgerRow[]),
+    ]);
+    setContributions(historyRows);
+    setLedger(ledgerRows);
+    setLoadingHistory(false);
   }, [goalId]);
 
   const loadMembers = useCallback(async () => {
@@ -360,6 +366,11 @@ export default function GoalDetailScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+
+        {/* One member saving alone needs no ranking; the card appears with the second member. */}
+        {Object.keys(members).length >= 2 ? (
+          <GoalContributors rows={ledger} members={members} color={heroColor} />
+        ) : null}
 
         <View style={styles.historyHeader}>
           <Text style={styles.historyTitle}>{t('goalHistory')}</Text>

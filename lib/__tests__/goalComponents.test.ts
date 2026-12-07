@@ -7,7 +7,14 @@ import GoalOtterHero from '../../components/GoalOtterHero';
 import GoalListItem from '../../components/GoalListItem';
 import ContributeSheet from '../../components/ContributeSheet';
 import GoalCelebration from '../../components/GoalCelebration';
-import { computeGoalStatus, pickGoalOtter, localToday, type Goal } from '../goals';
+import GoalContributors from '../../components/GoalContributors';
+import {
+  computeGoalStatus,
+  pickGoalOtter,
+  localToday,
+  type Goal,
+  type LedgerRow,
+} from '../goals';
 
 declare const global: { IS_REACT_ACT_ENVIRONMENT?: boolean };
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -66,6 +73,8 @@ vi.mock('@/context/LanguageContext', () => ({
         goalOtterBehind: 'Agak ketinggalan nih, butuh {amount}/bulan',
         goalPerMonth: '{amount}/bulan lagi',
         goalDaysLeft: '{n} hari lagi',
+        goalContributorsTitle: 'Siapa yang nabung',
+        goalTopSaver: '{name} top penabung bulan ini',
       };
       return templates[key] ?? key;
     },
@@ -372,6 +381,53 @@ describe('GoalCelebration', () => {
   });
 });
 
+describe('GoalContributors', () => {
+  const members = {
+    'user-a': { display_name: 'Ani', email: 'ani@example.com' },
+    'user-b': { display_name: null, email: 'budi@example.com' },
+  };
+
+  function ledgerRow(
+    user_id: string | null,
+    amount: number,
+    kind: 'deposit' | 'withdraw' = 'deposit'
+  ): LedgerRow {
+    return { user_id, amount, kind, created_at: `${localToday()}T10:00:00` };
+  }
+
+  it('renders one row per member with the net total, share and monthly top saver', async () => {
+    const rows: LedgerRow[] = [
+      ledgerRow('user-a', 300000),
+      ledgerRow('user-a', 100000, 'withdraw'),
+      ledgerRow('user-b', 200000),
+    ];
+
+    let renderer: any;
+    await act(async () => {
+      renderer = create(
+        React.createElement(GoalContributors, { rows, members, color: '#9F502C' })
+      );
+    });
+
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain('Siapa yang nabung');
+    expect(json).toContain('Ani');
+    expect(json).toContain('budi@example.com');
+    expect(json).toContain('Rp 200.000');
+    expect(json).toContain('50%');
+    expect(json).toContain('Ani top penabung bulan ini');
+  });
+
+  it('renders nothing when no member has a positive contribution', async () => {
+    let renderer: any;
+    await act(async () => {
+      renderer = create(React.createElement(GoalContributors, { rows: [], members, color: '#9F502C' }));
+    });
+
+    expect(renderer.toJSON()).toBeNull();
+  });
+});
+
 describe('goal copy', () => {
   const src = read('context/LanguageContext.tsx');
   const idBlock = src.slice(src.indexOf('  id: {'), src.indexOf('  en: {'));
@@ -406,6 +462,8 @@ describe('goal copy', () => {
     'goalEmptyOverdue',
     'goalCelebrateCta',
     'goalNotePlaceholder',
+    'goalContributorsTitle',
+    'goalTopSaver',
   ];
 
   it('defines every goal copy key in both languages', () => {

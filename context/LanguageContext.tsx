@@ -500,6 +500,8 @@ const translations = {
     goalDescriptionPlaceholder: 'Misal: tiket dan hotel liburan akhir tahun',
     goalMonthsChip: '{n} bulan',
     goalNotFound: 'Target tidak ditemukan.',
+    goalContributorsTitle: 'Siapa yang nabung',
+    goalTopSaver: '{name} top penabung bulan ini',
 
     // Login screen subtitle
     loginSubtitle: 'Manajemen keuangan bersama\nuntuk keluarga & organisasi',
@@ -998,6 +1000,8 @@ const translations = {
     goalDescriptionPlaceholder: 'e.g. flights and hotel for the year-end trip',
     goalMonthsChip: '{n} months',
     goalNotFound: 'Goal not found.',
+    goalContributorsTitle: "Who's saving",
+    goalTopSaver: "{name} is this month's top saver",
 
     // Login screen subtitle
     loginSubtitle: 'Shared financial management\nfor family & organizations',
