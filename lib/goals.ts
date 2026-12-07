@@ -296,6 +296,21 @@ export function topSaverThisMonth(
   return best;
 }
 
+/** The three presets offered when part of an income goes straight into a goal. */
+export const SET_ASIDE_PERCENTS = [5, 10, 20] as const;
+
+export type SetAsidePercent = (typeof SET_ASIDE_PERCENTS)[number];
+
+/**
+ * Share of an income to move into a goal, rounded DOWN to whole thousands so
+ * the deposit stays a round number. Anything under Rp 1.000 becomes 0: moving
+ * loose rupiah is noise, and 0 is also what disables the matching chip.
+ */
+export function computeSetAside(income: number, percent: SetAsidePercent): number {
+  if (!Number.isFinite(income) || income <= 0) return 0;
+  return Math.floor((income * percent) / 100 / 1000) * 1000;
+}
+
 /**
  * Monday-first calendar grid for one month: seven columns, whole weeks only.
  * Cells outside the month are `null` so the picker renders a blank, and the

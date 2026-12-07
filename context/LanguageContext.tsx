@@ -502,6 +502,11 @@ const translations = {
     goalNotFound: 'Target tidak ditemukan.',
     goalContributorsTitle: 'Siapa yang nabung',
     goalTopSaver: '{name} top penabung bulan ini',
+    setAsideTitle: 'Sisihkan ke target',
+    setAsideNone: 'Tidak',
+    setAsideHint: '{amount} masuk ke {goal}',
+    setAsideNote: 'Disisihkan dari {category}',
+    setAsideFailed: 'Pemasukan tersimpan, tapi gagal menyisihkan ke target. Coba setor manual.',
 
     // Login screen subtitle
     loginSubtitle: 'Manajemen keuangan bersama\nuntuk keluarga & organisasi',
@@ -1002,6 +1007,11 @@ const translations = {
     goalNotFound: 'Goal not found.',
     goalContributorsTitle: "Who's saving",
     goalTopSaver: "{name} is this month's top saver",
+    setAsideTitle: 'Set aside for a goal',
+    setAsideNone: 'No',
+    setAsideHint: '{amount} goes to {goal}',
+    setAsideNote: 'Set aside from {category}',
+    setAsideFailed: 'Income saved, but setting aside failed. Try depositing manually.',
 
     // Login screen subtitle
     loginSubtitle: 'Shared financial management\nfor family & organizations',

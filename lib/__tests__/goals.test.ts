@@ -7,6 +7,8 @@ import {
   summarizeContributorsByUser,
   topSaverThisMonth,
   toLocalDateString,
+  computeSetAside,
+  SET_ASIDE_PERCENTS,
   type Goal,
   type GoalSummary,
   type LedgerRow,
@@ -399,5 +401,27 @@ describe('topSaverThisMonth', () => {
 
     expect(topSaverThisMonth(lastMonth, '2026-12-07')).toBeNull();
     expect(topSaverThisMonth([], '2026-12-07')).toBeNull();
+  });
+});
+
+describe('computeSetAside', () => {
+  it('offers only the three percentage presets', () => {
+    expect(SET_ASIDE_PERCENTS).toEqual([5, 10, 20]);
+  });
+
+  it('takes the chosen percentage of the income, floored to whole thousands', () => {
+    expect(computeSetAside(5_000_000, 10)).toBe(500_000);
+    // 5% of 1.234.567 = 61.728,35 -> 61.000
+    expect(computeSetAside(1_234_567, 5)).toBe(61_000);
+  });
+
+  it('returns zero when the share would be under a thousand rupiah', () => {
+    // 10% of 9.000 = 900 -> nothing worth moving
+    expect(computeSetAside(9_000, 10)).toBe(0);
+  });
+
+  it('treats an empty or invalid income as zero', () => {
+    expect(computeSetAside(0, 20)).toBe(0);
+    expect(computeSetAside(Number.NaN, 20)).toBe(0);
   });
 });

@@ -33,8 +33,13 @@ import { resolveModalPrefill } from '@/lib/modalPrefill';
 import { uploadPrivateReceipt } from '@/lib/receipts';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, formatCurrencyInput, parseCurrencyInput } from '@/lib/utils';
 import { Colors, Shadows, Radius } from '@/constants/theme';
+import { useGoals } from '@/hooks/useGoals';
+import { addContribution } from '@/lib/goalsApi';
+import { computeSetAside } from '@/lib/goals';
+import { saveIncomeWithSetAside } from '@/lib/setAside';
 import ReceiptReviewModal from '@/components/ReceiptReviewModal';
 import KeyboardAwareScrollView from '@/components/KeyboardAwareScrollView';
+import SetAsidePicker, { type SetAsideValue } from '@/components/SetAsidePicker';
 
 const showAlert = (
   title: string,
@@ -94,6 +99,7 @@ export default function AddTransactionModal() {
   const params = useLocalSearchParams();
   const { addTransaction, uploadReceiptImage, activeWorkspace } = useWorkspace();
   const { user } = useAuth();
+  const { goals } = useGoals(activeWorkspace?.id);
   const scrollRef = useRef<ScrollView>(null);
 
   // Resolve once on mount: bill/settle-up links carry the form's starting values, and a later
@@ -105,6 +111,7 @@ export default function AddTransactionModal() {
   );
   const [category, setCategory] = useState<string>(prefill.category);
   const [description, setDescription] = useState(prefill.description);
+  const [setAside, setSetAside] = useState<SetAsideValue>(null);
   const [receiptUri, setReceiptUri] = useState<string | null>(null);
   const [receiptBase64, setReceiptBase64] = useState<string | null>(null);
   const [inspectedImage, setInspectedImage] = useState<ReceiptImage | null>(null);
@@ -118,6 +125,9 @@ export default function AddTransactionModal() {
   const handleSwitchType = (t: 'expense' | 'income') => {
     setType(t);
     setCategory(t === 'expense' ? EXPENSE_CATEGORIES[0] : INCOME_CATEGORIES[0]);
+    // A set-aside only exists on an income; switching to expense must clear it so a
+    // stale choice cannot fire from a form that no longer shows the picker.
+    if (t === 'expense') setSetAside(null);
   };
 
   const handleScanReceipt = async () => {
@@ -311,11 +321,11 @@ export default function AddTransactionModal() {
       }
     }
 
-    // Navigate back immediately — optimistic insert handles the rest in background
+    // Navigate back immediately — the optimistic insert and any set-aside run in background
     Vibration.vibrate(80);
     router.back();
 
-    addTransaction({
+    const transactionInput = {
       id: transactionId,
       type,
       amount: num,
@@ -324,7 +334,29 @@ export default function AddTransactionModal() {
       image_url: receiptPath ? null : imageUrl,
       receipt_path: receiptPath,
       transaction_date: new Date().toLocaleDateString('en-CA'),
-    }).catch(() => {
+    };
+
+    // A set-aside needs the income to exist before money moves into the goal, so the
+    // two writes go through the ordered helper. Without one, the previous optimistic
+    // fire-and-forget path is unchanged.
+    const setAsideAmount = !isExpense && setAside ? computeSetAside(num, setAside.percent) : 0;
+    if (!isExpense && setAside && setAsideAmount > 0) {
+      const goalId = setAside.goalId;
+      const note = t('setAsideNote').replace('{category}', category);
+      void saveIncomeWithSetAside({
+        addTransaction: () => addTransaction(transactionInput),
+        addContribution: () => addContribution(goalId, setAsideAmount, 'deposit', note),
+      }).then(result => {
+        if (result === 'failed') {
+          showAlert(t('alertFailed'), t('alertTxSaveFailed'));
+        } else if (result === 'saved_without_set_aside') {
+          showAlert(t('alertFailed'), t('setAsideFailed'));
+        }
+      });
+      return;
+    }
+
+    addTransaction(transactionInput).catch(() => {
       showAlert(t('alertFailed'), t('alertTxSaveFailed'));
     });
   };
@@ -494,6 +526,18 @@ export default function AddTransactionModal() {
               })}
             </View>
           </Animated.View>
+
+          {/* Sisihkan sebagian pemasukan ke target — hanya untuk income */}
+          {!isExpense && (
+            <Animated.View entering={FadeInDown.delay(120).duration(350)}>
+              <SetAsidePicker
+                income={parseCurrencyInput(amount)}
+                goals={goals}
+                value={setAside}
+                onChange={setSetAside}
+              />
+            </Animated.View>
+          )}
 
           {/* Catatan + Tambah Struk */}
           <Animated.View entering={FadeInDown.delay(140).duration(350)} style={s.noteSection}>
