@@ -58,6 +58,7 @@ import GoalCelebration from '@/components/GoalCelebration';
 import { computeEnvelopeBalance } from '@/lib/envelopeAccounting';
 import { groupGoals, type Goal } from '@/lib/goals';
 import { useGoals } from '@/hooks/useGoals';
+import { useChallenges } from '@/hooks/useChallenges';
 import UpcomingBillsCard from '@/components/UpcomingBillsCard';
 import { getUrgentBills, type RecurringBill } from '@/lib/billReminderEngine';
 import { supabase } from '@/lib/supabase';
@@ -201,6 +202,11 @@ export default function HomeScreen() {
     const grouped = groupGoals(goalsRaw);
     return [...grouped.active, ...grouped.overdue].slice(0, 5);
   }, [goalsRaw]);
+
+  // The streak is derived from the same deposits; `goalsVersion` changes when a
+  // goal does, which is exactly when a new deposit must move the flame chip.
+  const goalsVersion = useMemo(() => goalsRaw.map(goal => goal.updated_at).join('|'), [goalsRaw]);
+  const { streak: savingStreak } = useChallenges(activeWorkspace?.id, goalsVersion);
 
   const [contributeGoal, setContributeGoal] = useState<Goal | null>(null);
   const [celebrationGoal, setCelebrationGoal] = useState<Goal | null>(null);
@@ -793,6 +799,7 @@ export default function HomeScreen() {
             onContribute={handleContribute}
             onSeeAll={handleSeeAllGoals}
             lastContributionByGoal={lastContributionByGoal}
+            streakWeeks={savingStreak.current}
           />
         </FadeSlideIn>
 
@@ -1417,6 +1424,7 @@ export default function HomeScreen() {
                   onContribute={handleContribute}
                   onSeeAll={handleSeeAllGoals}
                   lastContributionByGoal={lastContributionByGoal}
+                  streakWeeks={savingStreak.current}
                 />
               </View>
 

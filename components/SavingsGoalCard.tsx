@@ -16,6 +16,8 @@ export interface SavingsGoalCardProps {
   onSeeAll: () => void;
   /** Newest deposit per goal id ('YYYY-MM-DD' or ISO); a goal without one keeps the percent-only mood. */
   lastContributionByGoal?: Record<string, string>;
+  /** Weekly saving streak; the header shows a compact chip only when it is alive. */
+  streakWeeks?: number;
 }
 
 export default function SavingsGoalCard({
@@ -25,6 +27,7 @@ export default function SavingsGoalCard({
   onContribute,
   onSeeAll,
   lastContributionByGoal,
+  streakWeeks,
 }: SavingsGoalCardProps) {
   const { t } = useLanguage();
 
@@ -40,10 +43,19 @@ export default function SavingsGoalCard({
           <View style={styles.iconCircle}>
             <Ionicons name="flag-outline" size={16} color={Colors.primary} />
           </View>
-          <Text style={styles.headerTitle}>{t('savingsTarget')}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {t('savingsTarget')}
+          </Text>
           {!isEmpty && (
             <View style={styles.countBadge}>
               <Text style={styles.countBadgeText}>{visibleGoals.length}</Text>
+            </View>
+          )}
+          {typeof streakWeeks === 'number' && streakWeeks > 0 && (
+            <View style={styles.streakChip}>
+              <Text style={styles.streakChipText} numberOfLines={1}>
+                {`🔥 ${streakWeeks}`}
+              </Text>
             </View>
           )}
         </View>
@@ -167,6 +179,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 1,
+    minWidth: 0,
   },
   iconCircle: {
     width: 28,
@@ -181,6 +195,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: Colors.textDark,
+    flexShrink: 1,
   },
   countBadge: {
     backgroundColor: Colors.surfaceInset,
@@ -192,6 +207,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: Colors.primary,
+  },
+  streakChip: {
+    backgroundColor: Colors.primarySoft,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
+    flexShrink: 0,
+  },
+  streakChipText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.primaryDark,
   },
   addText: {
     fontSize: 13,

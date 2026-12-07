@@ -37,6 +37,7 @@ import {
 } from '@/lib/goalsApi';
 import { resolveGoalImageUrl } from '@/lib/goalImages';
 import { computeGoalStatus, localToday, type Goal } from '@/lib/goals';
+import { showConfirm } from '@/lib/confirm';
 import { useGoals } from '@/hooks/useGoals';
 import { formatDateTime, formatRupiah } from '@/lib/utils';
 
@@ -44,26 +45,6 @@ import { formatDateTime, formatRupiah } from '@/lib/utils';
 const SIGNED_URL_FRESH_MS = 4 * 60 * 1000;
 
 type MemberName = { display_name: string | null; email: string | null };
-
-const showConfirm = (
-  cancelLabel: string,
-  title: string,
-  message: string,
-  confirmLabel: string,
-  onConfirm: () => void
-) => {
-  if (Platform.OS === 'web') {
-    const text = [title, message].filter(Boolean).join('\n\n');
-    const confirmed = typeof window !== 'undefined' ? window.confirm(text) : true;
-    if (confirmed) onConfirm();
-    return;
-  }
-
-  Alert.alert(title, message, [
-    { text: cancelLabel, style: 'cancel' },
-    { text: confirmLabel, style: 'destructive', onPress: onConfirm },
-  ]);
-};
 
 /**
  * Alert.alert is a no-op on react-native-web, so a failure there would be silent.
