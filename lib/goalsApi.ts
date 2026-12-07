@@ -10,7 +10,7 @@
 
 import { supabase } from './supabase';
 import { removeGoalImage } from './goalImages';
-import type { Goal, LedgerRow } from './goals';
+import { toLocalDateString, type Goal, type LedgerRow } from './goals';
 
 export type { LedgerRow } from './goals';
 
@@ -298,6 +298,31 @@ export async function listContributionLedger(
     kind: row.kind === 'withdraw' ? 'withdraw' : 'deposit',
     created_at: String(row.created_at ?? ''),
   }));
+}
+
+/**
+ * Local dates ('YYYY-MM-DD') of every deposit in the workspace since `sinceDate`.
+ *
+ * The weekly streak only needs days, not rows, so this reads one column at the
+ * ledger cap and converts each timestamp to its local day — a 23:30 WIB deposit
+ * belongs to that day, not to the previous UTC one. Newest first, so a truncated
+ * scan drops the oldest weeks instead of the streak that is still running.
+ */
+export async function listDepositDates(workspaceId: string, sinceDate: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('savings_goal_contributions')
+    .select('created_at')
+    .eq('workspace_id', workspaceId)
+    .eq('kind', 'deposit')
+    .gte('created_at', sinceDate)
+    .order('created_at', { ascending: false })
+    .limit(CONTRIBUTION_LEDGER_LIMIT);
+
+  if (error) throw error;
+
+  return ((data ?? []) as Array<Record<string, any>>).map((row) =>
+    toLocalDateString(String(row.created_at ?? ''))
+  );
 }
 
 /**
