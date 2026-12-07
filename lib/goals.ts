@@ -78,7 +78,7 @@ export function localToday(now?: Date): string {
 }
 
 /** Selisih hari utuh antara dua 'YYYY-MM-DD' (b - a), bebas zona waktu. */
-function daysBetween(a: string, b: string): number {
+export function daysBetween(a: string, b: string): number {
   const [aYear, aMonth, aDay] = a.split('-').map(Number);
   const [bYear, bMonth, bDay] = b.split('-').map(Number);
   const aUtc = Date.UTC(aYear, aMonth - 1, aDay);
