@@ -345,7 +345,10 @@ describe('Goal detail screen', () => {
   it('deletes a goal only after a confirm that explains the money is freed', () => {
     expect(src).toContain('deleteGoal');
     expect(src).toContain("t('goalDeleteConfirm')");
-    expect(src).toContain('style: \'destructive\'');
+    // The dialog moved to lib/confirm so the Goals tab can reuse it; it must stay
+    // destructive on native and still be wired into this screen.
+    expect(src).toContain("from '@/lib/confirm'");
+    expect(read('lib/confirm.ts')).toContain("style: 'destructive'");
     expect(src).toContain("t('goalDeleteContribution')");
     expect(src).toContain('deleteContribution');
     expect(src).toContain('onLongPress');

@@ -34,7 +34,7 @@ vi.mock('../supabase', () => {
       h.calls.push({ table, method, args });
     };
     const builder: any = {};
-    for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'order', 'limit', 'range']) {
+    for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'gte', 'order', 'limit', 'range']) {
       builder[method] = (...args: unknown[]) => {
         record(method, args);
         return builder;
@@ -73,6 +73,7 @@ vi.mock('../supabase', () => {
 });
 
 import {
+  CONTRIBUTION_LEDGER_LIMIT,
   GOAL_COLUMNS,
   LAST_CONTRIBUTION_SCAN_LIMIT,
   addContribution,
@@ -80,6 +81,7 @@ import {
   deleteContribution,
   deleteGoal,
   getGoal,
+  listContributionLedger,
   listContributions,
   listGoals,
   listLastContributionDates,
@@ -392,6 +394,87 @@ describe('listContributions', () => {
     expect(contributions[0].amount).toBe(75000);
     expect(typeof contributions[0].amount).toBe('number');
     expect(contributions[0].kind).toBe('deposit');
+  });
+});
+
+describe('listContributionLedger', () => {
+  it('selects the ledger columns, oldest first, capped at 1000 rows', async () => {
+    queue('savings_goal_contributions', {
+      data: [
+        {
+          user_id: user,
+          amount: '150000.00',
+          kind: 'deposit',
+          created_at: '2026-01-05T09:00:00+07:00',
+        },
+        {
+          user_id: null,
+          amount: 25000,
+          kind: 'withdraw',
+          created_at: '2026-01-06T09:00:00+07:00',
+        },
+      ],
+    });
+
+    const rows = await listContributionLedger(goalId);
+
+    expect(callsFor('select', 'savings_goal_contributions')[0].args[0]).toBe(
+      'user_id, amount, kind, created_at'
+    );
+    expect(callsFor('eq', 'savings_goal_contributions')).toContainEqual({
+      table: 'savings_goal_contributions',
+      method: 'eq',
+      args: ['goal_id', goalId],
+    });
+    expect(callsFor('order', 'savings_goal_contributions')).toContainEqual({
+      table: 'savings_goal_contributions',
+      method: 'order',
+      args: ['created_at', { ascending: true }],
+    });
+    expect(callsFor('limit', 'savings_goal_contributions')).toContainEqual({
+      table: 'savings_goal_contributions',
+      method: 'limit',
+      args: [CONTRIBUTION_LEDGER_LIMIT],
+    });
+    expect(callsFor('gte', 'savings_goal_contributions')).toEqual([]);
+    expect(CONTRIBUTION_LEDGER_LIMIT).toBe(1000);
+    expect(rows).toEqual([
+      {
+        user_id: user,
+        amount: 150000,
+        kind: 'deposit',
+        created_at: '2026-01-05T09:00:00+07:00',
+      },
+      {
+        user_id: null,
+        amount: 25000,
+        kind: 'withdraw',
+        created_at: '2026-01-06T09:00:00+07:00',
+      },
+    ]);
+    expect(typeof rows[0].amount).toBe('number');
+  });
+
+  it('applies a created_at lower bound only when a since date is given', async () => {
+    queue('savings_goal_contributions', { data: [] });
+    queue('savings_goal_contributions', { data: [] });
+
+    await listContributionLedger(goalId);
+    await listContributionLedger(goalId, '2026-01-05');
+
+    const gteCalls = callsFor('gte', 'savings_goal_contributions');
+    expect(gteCalls).toContainEqual({
+      table: 'savings_goal_contributions',
+      method: 'gte',
+      args: ['created_at', '2026-01-05'],
+    });
+    expect(gteCalls).toHaveLength(1);
+  });
+
+  it('surfaces a query error so the screen can degrade to the history-only view', async () => {
+    queue('savings_goal_contributions', { data: null, error: { message: 'permission denied' } });
+
+    await expect(listContributionLedger(goalId)).rejects.toThrow(/permission denied/);
   });
 });
 

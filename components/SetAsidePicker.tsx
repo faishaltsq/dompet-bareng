@@ -1,0 +1,187 @@
+import React, { useMemo } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+
+import { Colors, Radius, Shadows } from '@/constants/theme';
+import { useLanguage } from '@/context/LanguageContext';
+import { formatRupiah } from '@/lib/utils';
+import {
+  SET_ASIDE_PERCENTS,
+  computeSetAside,
+  groupGoals,
+  type Goal,
+  type SetAsidePercent,
+} from '@/lib/goals';
+
+export type SetAsideValue = { goalId: string; percent: SetAsidePercent } | null;
+
+export interface SetAsidePickerProps {
+  /** Parsed income amount; drives the preview and the disabled chips. */
+  income: number;
+  goals: Goal[];
+  value: SetAsideValue;
+  onChange: (value: SetAsideValue) => void;
+}
+
+/**
+ * "Set aside" choice for an income: a percentage chip plus the goal it lands in.
+ * Only an active goal can receive money, so an empty active group hides the
+ * whole section instead of offering a dead end. The caller owns the state; this
+ * component only reports what the user picked.
+ */
+export default function SetAsidePicker({ income, goals, value, onChange }: SetAsidePickerProps) {
+  const { t } = useLanguage();
+  const activeGoals = useMemo(() => groupGoals(goals).active, [goals]);
+
+  if (activeGoals.length === 0) return null;
+
+  const selectedGoalId = value?.goalId ?? activeGoals[0].id;
+  const selectedGoal = activeGoals.find(goal => goal.id === selectedGoalId) ?? activeGoals[0];
+  const selectedAmount = value ? computeSetAside(income, value.percent) : 0;
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.title}>{t('setAsideTitle')}</Text>
+
+      <View style={styles.chipsWrap}>
+        <TouchableOpacity
+          style={[styles.chip, !value && styles.chipActive]}
+          onPress={() => onChange(null)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: !value }}
+          accessibilityLabel={t('setAsideNone')}
+        >
+          <Text style={[styles.chipText, !value && styles.chipTextActive]}>
+            {t('setAsideNone')}
+          </Text>
+        </TouchableOpacity>
+
+        {SET_ASIDE_PERCENTS.map(percent => {
+          const preview = computeSetAside(income, percent);
+          const disabled = preview <= 0;
+          const active = value?.percent === percent;
+          return (
+            <TouchableOpacity
+              key={percent}
+              style={[styles.chip, active && styles.chipActive, disabled && styles.chipDisabled]}
+              onPress={() => onChange({ goalId: selectedGoalId, percent })}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active, disabled }}
+              accessibilityLabel={`${percent}%`}
+            >
+              <Text
+                style={[styles.chipText, active && styles.chipTextActive, disabled && styles.chipTextDisabled]}
+              >
+                {`${percent}%`}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {value ? (
+        <>
+          <View style={styles.chipsWrap}>
+            {activeGoals.map(goal => {
+              const active = goal.id === selectedGoalId;
+              return (
+                <TouchableOpacity
+                  key={goal.id}
+                  style={[styles.goalChip, active && styles.goalChipActive]}
+                  onPress={() => onChange({ goalId: goal.id, percent: value.percent })}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`goalChip-${goal.id}`}
+                >
+                  <Text
+                    style={[styles.goalChipText, active && styles.goalChipTextActive]}
+                    numberOfLines={1}
+                  >
+                    {goal.title}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={styles.hint}>
+            {t('setAsideHint')
+              .replace('{amount}', formatRupiah(selectedAmount))
+              .replace('{goal}', selectedGoal.title)}
+          </Text>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.xl,
+    padding: 14,
+    gap: 10,
+    ...Shadows.cardSm,
+  },
+  title: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  chipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surfaceInset,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  chipActive: {
+    backgroundColor: Colors.primarySoft,
+    borderColor: Colors.primaryLight,
+  },
+  chipDisabled: {
+    opacity: 0.4,
+  },
+  chipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  chipTextActive: {
+    color: Colors.primaryDark,
+    fontWeight: '800',
+  },
+  chipTextDisabled: {
+    color: Colors.textMuted,
+  },
+  goalChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primarySoft,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  goalChipActive: {
+    borderColor: Colors.primary,
+  },
+  goalChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primaryDark,
+  },
+  goalChipTextActive: {
+    fontWeight: '800',
+  },
+  hint: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.primaryDark,
+  },
+});

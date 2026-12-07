@@ -15,6 +15,8 @@ export interface ContributeSheetProps {
   goal: Goal;
   onClose: () => void;
   onDone: (updated: Goal, crossedTarget: boolean) => void;
+  /** Prefill for a deposit the user was already asked for (e.g. the weekly challenge). */
+  initialAmount?: number;
 }
 
 type ContributionKind = 'deposit' | 'withdraw';
@@ -24,7 +26,7 @@ const QUICK_AMOUNTS = [50_000, 100_000, 500_000, 1_000_000];
 /** i18n keys travel as Error.message from the data layer. */
 const I18N_ERROR_PREFIX = 'goalErr';
 
-export default function ContributeSheet({ visible, goal, onClose, onDone }: ContributeSheetProps) {
+export default function ContributeSheet({ visible, goal, onClose, onDone, initialAmount }: ContributeSheetProps) {
   const { t } = useLanguage();
   const [kind, setKind] = useState<ContributionKind>('deposit');
   const [amountText, setAmountText] = useState('');
@@ -32,15 +34,16 @@ export default function ContributeSheet({ visible, goal, onClose, onDone }: Cont
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // A reopened sheet always starts from a clean slate (and a fresh goal balance).
+  // A reopened sheet always starts from a clean slate (and a fresh goal balance),
+  // except for an amount the caller already asked for.
   useEffect(() => {
     if (!visible) return;
     setKind('deposit');
-    setAmountText('');
+    setAmountText(initialAmount && initialAmount > 0 ? formatCurrencyInput(String(initialAmount)) : '');
     setNote('');
     setSubmitting(false);
     setError(null);
-  }, [visible, goal.id]);
+  }, [visible, goal.id, initialAmount]);
 
   const amount = parseCurrencyInput(amountText);
 

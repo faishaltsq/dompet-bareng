@@ -48,6 +48,20 @@ export type GoalSpeechKey =
 
 export type GoalOtter = { variant: OtterVariant; speechKey: GoalSpeechKey };
 
+/** One contribution as the per-member totals need it — no ids or notes. */
+export type LedgerRow = {
+  user_id: string | null;
+  amount: number;
+  kind: 'deposit' | 'withdraw';
+  created_at: string;
+};
+
+export type ContributorShare = {
+  userId: string | null;
+  total: number;
+  share: number; // 0..1 of the positive net saved
+};
+
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
 function pad2(value: number): string {
@@ -64,7 +78,7 @@ export function localToday(now?: Date): string {
 }
 
 /** Selisih hari utuh antara dua 'YYYY-MM-DD' (b - a), bebas zona waktu. */
-function daysBetween(a: string, b: string): number {
+export function daysBetween(a: string, b: string): number {
   const [aYear, aMonth, aDay] = a.split('-').map(Number);
   const [bYear, bMonth, bDay] = b.split('-').map(Number);
   const aUtc = Date.UTC(aYear, aMonth - 1, aDay);
@@ -73,7 +87,7 @@ function daysBetween(a: string, b: string): number {
 }
 
 /** Timestamp ISO/normal apa pun -> 'YYYY-MM-DD' lokal. */
-function toLocalDateString(value: string): string {
+export function toLocalDateString(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value.slice(0, 10);
   return formatLocalDate(date);
@@ -223,6 +237,78 @@ export function groupGoals(goals: Goal[], today?: string): Record<GoalStatus, Go
   });
 
   return grouped;
+}
+
+/**
+ * Net saved per member (deposits minus withdrawals). Members whose net is zero
+ * or negative drop out — they hold no share of the money currently saved — and
+ * the shares are fractions of the positive net, sorted largest first. Ties keep
+ * a stable userId order so the bar does not reshuffle between renders.
+ */
+export function summarizeContributorsByUser(rows: LedgerRow[]): ContributorShare[] {
+  const totals = new Map<string | null, number>();
+
+  for (const row of rows) {
+    const signed = row.kind === 'withdraw' ? -row.amount : row.amount;
+    totals.set(row.user_id, (totals.get(row.user_id) ?? 0) + signed);
+  }
+
+  const positive = [...totals.entries()].filter(([, total]) => total > 0);
+  const positiveTotal = positive.reduce((sum, [, total]) => sum + total, 0);
+  if (positiveTotal <= 0) return [];
+
+  return positive
+    .map(([userId, total]) => ({ userId, total, share: total / positiveTotal }))
+    .sort((a, b) => {
+      if (b.total !== a.total) return b.total - a.total;
+      return (a.userId ?? '').localeCompare(b.userId ?? '');
+    });
+}
+
+/**
+ * Largest deposit total inside the calendar month of `today` ('YYYY-MM-DD'),
+ * by local date so a 23:30 WIB deposit stays on its own day. Withdrawals never
+ * count. Returns null when nobody deposited that month.
+ */
+export function topSaverThisMonth(
+  rows: LedgerRow[],
+  today: string
+): { userId: string | null; total: number } | null {
+  const month = today.slice(0, 7);
+  const totals = new Map<string | null, number>();
+
+  for (const row of rows) {
+    if (row.kind !== 'deposit') continue;
+    if (toLocalDateString(row.created_at).slice(0, 7) !== month) continue;
+    totals.set(row.user_id, (totals.get(row.user_id) ?? 0) + row.amount);
+  }
+
+  let best: { userId: string | null; total: number } | null = null;
+  for (const [userId, total] of totals) {
+    if (total <= 0) continue;
+    const wins =
+      best === null ||
+      total > best.total ||
+      (total === best.total && (userId ?? '').localeCompare(best.userId ?? '') < 0);
+    if (wins) best = { userId, total };
+  }
+
+  return best;
+}
+
+/** The three presets offered when part of an income goes straight into a goal. */
+export const SET_ASIDE_PERCENTS = [5, 10, 20] as const;
+
+export type SetAsidePercent = (typeof SET_ASIDE_PERCENTS)[number];
+
+/**
+ * Share of an income to move into a goal, rounded DOWN to whole thousands so
+ * the deposit stays a round number. Anything under Rp 1.000 becomes 0: moving
+ * loose rupiah is noise, and 0 is also what disables the matching chip.
+ */
+export function computeSetAside(income: number, percent: SetAsidePercent): number {
+  if (!Number.isFinite(income) || income <= 0) return 0;
+  return Math.floor((income * percent) / 100 / 1000) * 1000;
 }
 
 /**

@@ -4,8 +4,14 @@ import {
   pickGoalOtter,
   groupGoals,
   localToday,
+  summarizeContributorsByUser,
+  topSaverThisMonth,
+  toLocalDateString,
+  computeSetAside,
+  SET_ASIDE_PERCENTS,
   type Goal,
   type GoalSummary,
+  type LedgerRow,
 } from '@/lib/goals';
 
 function makeGoal(partial: Partial<Goal>): Goal {
@@ -303,5 +309,119 @@ describe('groupGoals — goals without a deadline', () => {
     ];
     const ids = groupGoals(goals, '2026-07-02').active.map((g) => g.id);
     expect(ids).toEqual(['d1', 'n1', 'n2']);
+  });
+});
+
+function ledgerRow(partial: Partial<LedgerRow> = {}): LedgerRow {
+  return {
+    user_id: 'user-a',
+    amount: 100000,
+    kind: 'deposit',
+    created_at: '2026-12-02T10:00:00+07:00',
+    ...partial,
+  };
+}
+
+describe('toLocalDateString', () => {
+  it('formats a timestamp as its local YYYY-MM-DD date', () => {
+    expect(toLocalDateString('2026-01-05T12:00:00+07:00')).toBe('2026-01-05');
+  });
+});
+
+describe('summarizeContributorsByUser', () => {
+  it('nets withdrawals per member and shares the positive total', () => {
+    const rows: LedgerRow[] = [
+      ledgerRow({ user_id: 'user-a', amount: 300000, kind: 'deposit' }),
+      ledgerRow({ user_id: 'user-a', amount: 100000, kind: 'withdraw' }),
+      ledgerRow({ user_id: 'user-b', amount: 200000, kind: 'deposit' }),
+    ];
+
+    expect(summarizeContributorsByUser(rows)).toEqual([
+      { userId: 'user-a', total: 200000, share: 0.5 },
+      { userId: 'user-b', total: 200000, share: 0.5 },
+    ]);
+  });
+
+  it('sorts members with the largest net savings first', () => {
+    const rows: LedgerRow[] = [
+      ledgerRow({ user_id: 'user-a', amount: 100000 }),
+      ledgerRow({ user_id: 'user-c', amount: 300000 }),
+    ];
+
+    const summary = summarizeContributorsByUser(rows);
+
+    expect(summary.map((entry) => entry.userId)).toEqual(['user-c', 'user-a']);
+    expect(summary[0].share).toBeCloseTo(0.75);
+    expect(summary[1].share).toBeCloseTo(0.25);
+  });
+
+  it('drops members whose net saving is zero or negative', () => {
+    const rows: LedgerRow[] = [
+      ledgerRow({ user_id: 'user-a', amount: 100000, kind: 'deposit' }),
+      ledgerRow({ user_id: 'user-a', amount: 100000, kind: 'withdraw' }),
+      ledgerRow({ user_id: 'user-b', amount: 50000, kind: 'withdraw' }),
+      ledgerRow({ user_id: 'user-c', amount: 200000, kind: 'deposit' }),
+    ];
+
+    expect(summarizeContributorsByUser(rows)).toEqual([{ userId: 'user-c', total: 200000, share: 1 }]);
+  });
+
+  it('returns an empty list when there are no rows', () => {
+    expect(summarizeContributorsByUser([])).toEqual([]);
+  });
+});
+
+describe('topSaverThisMonth', () => {
+  it('counts only deposits dated inside the local calendar month of today', () => {
+    const rows: LedgerRow[] = [
+      ledgerRow({ user_id: 'user-b', amount: 500000, created_at: '2026-11-30T23:30:00+07:00' }),
+      ledgerRow({ user_id: 'user-a', amount: 125000, created_at: '2026-12-01T00:10:00+07:00' }),
+      ledgerRow({
+        user_id: 'user-a',
+        amount: 900000,
+        kind: 'withdraw',
+        created_at: '2026-12-02T09:00:00+07:00',
+      }),
+    ];
+
+    expect(topSaverThisMonth(rows, '2026-12-07')).toEqual({ userId: 'user-a', total: 125000 });
+  });
+
+  it('picks the member with the largest deposit total that month', () => {
+    const rows: LedgerRow[] = [
+      ledgerRow({ user_id: 'user-a', amount: 100000, created_at: '2026-12-02T10:00:00+07:00' }),
+      ledgerRow({ user_id: 'user-b', amount: 300000, created_at: '2026-12-03T10:00:00+07:00' }),
+    ];
+
+    expect(topSaverThisMonth(rows, '2026-12-07')).toEqual({ userId: 'user-b', total: 300000 });
+  });
+
+  it('returns null when no deposit falls in that month', () => {
+    const lastMonth = [ledgerRow({ amount: 500000, created_at: '2026-11-10T10:00:00+07:00' })];
+
+    expect(topSaverThisMonth(lastMonth, '2026-12-07')).toBeNull();
+    expect(topSaverThisMonth([], '2026-12-07')).toBeNull();
+  });
+});
+
+describe('computeSetAside', () => {
+  it('offers only the three percentage presets', () => {
+    expect(SET_ASIDE_PERCENTS).toEqual([5, 10, 20]);
+  });
+
+  it('takes the chosen percentage of the income, floored to whole thousands', () => {
+    expect(computeSetAside(5_000_000, 10)).toBe(500_000);
+    // 5% of 1.234.567 = 61.728,35 -> 61.000
+    expect(computeSetAside(1_234_567, 5)).toBe(61_000);
+  });
+
+  it('returns zero when the share would be under a thousand rupiah', () => {
+    // 10% of 9.000 = 900 -> nothing worth moving
+    expect(computeSetAside(9_000, 10)).toBe(0);
+  });
+
+  it('treats an empty or invalid income as zero', () => {
+    expect(computeSetAside(0, 20)).toBe(0);
+    expect(computeSetAside(Number.NaN, 20)).toBe(0);
   });
 });

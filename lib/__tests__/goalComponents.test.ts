@@ -7,7 +7,15 @@ import GoalOtterHero from '../../components/GoalOtterHero';
 import GoalListItem from '../../components/GoalListItem';
 import ContributeSheet from '../../components/ContributeSheet';
 import GoalCelebration from '../../components/GoalCelebration';
-import { computeGoalStatus, pickGoalOtter, localToday, type Goal } from '../goals';
+import GoalContributors from '../../components/GoalContributors';
+import SetAsidePicker from '../../components/SetAsidePicker';
+import {
+  computeGoalStatus,
+  pickGoalOtter,
+  localToday,
+  type Goal,
+  type LedgerRow,
+} from '../goals';
 
 declare const global: { IS_REACT_ACT_ENVIRONMENT?: boolean };
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -66,6 +74,11 @@ vi.mock('@/context/LanguageContext', () => ({
         goalOtterBehind: 'Agak ketinggalan nih, butuh {amount}/bulan',
         goalPerMonth: '{amount}/bulan lagi',
         goalDaysLeft: '{n} hari lagi',
+        goalContributorsTitle: 'Siapa yang nabung',
+        goalTopSaver: '{name} top penabung bulan ini',
+        setAsideTitle: 'Sisihkan ke target',
+        setAsideNone: 'Tidak',
+        setAsideHint: '{amount} masuk ke {goal}',
       };
       return templates[key] ?? key;
     },
@@ -372,6 +385,159 @@ describe('GoalCelebration', () => {
   });
 });
 
+describe('GoalContributors', () => {
+  const members = {
+    'user-a': { display_name: 'Ani', email: 'ani@example.com' },
+    'user-b': { display_name: null, email: 'budi@example.com' },
+  };
+
+  function ledgerRow(
+    user_id: string | null,
+    amount: number,
+    kind: 'deposit' | 'withdraw' = 'deposit'
+  ): LedgerRow {
+    return { user_id, amount, kind, created_at: `${localToday()}T10:00:00` };
+  }
+
+  it('renders one row per member with the net total, share and monthly top saver', async () => {
+    const rows: LedgerRow[] = [
+      ledgerRow('user-a', 300000),
+      ledgerRow('user-a', 100000, 'withdraw'),
+      ledgerRow('user-b', 200000),
+    ];
+
+    let renderer: any;
+    await act(async () => {
+      renderer = create(
+        React.createElement(GoalContributors, { rows, members, color: '#9F502C' })
+      );
+    });
+
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain('Siapa yang nabung');
+    expect(json).toContain('Ani');
+    expect(json).toContain('budi@example.com');
+    expect(json).toContain('Rp 200.000');
+    expect(json).toContain('50%');
+    expect(json).toContain('Ani top penabung bulan ini');
+  });
+
+  it('renders nothing when no member has a positive contribution', async () => {
+    let renderer: any;
+    await act(async () => {
+      renderer = create(React.createElement(GoalContributors, { rows: [], members, color: '#9F502C' }));
+    });
+
+    expect(renderer.toJSON()).toBeNull();
+  });
+});
+
+describe('SetAsidePicker', () => {
+  function findChip(renderer: any, label: string) {
+    return renderer.root.findAll((node: any) => node.props?.accessibilityLabel === label)[0];
+  }
+
+  it('renders nothing when there is no active goal to save into', async () => {
+    let renderer: any;
+    await act(async () => {
+      renderer = create(
+        React.createElement(SetAsidePicker, {
+          income: 5_000_000,
+          goals: [makeGoal({ is_achieved: true, achieved_at: '2026-12-01T10:00:00+07:00' })],
+          value: null,
+          onChange: vi.fn(),
+        })
+      );
+    });
+
+    expect(renderer.toJSON()).toBeNull();
+  });
+
+  it('picks the first active goal as soon as a percentage is chosen', async () => {
+    const onChange = vi.fn();
+    const goals = [
+      makeGoal({ id: 'goal-1', title: 'Dana Darurat' }),
+      makeGoal({ id: 'goal-2', title: 'Liburan' }),
+    ];
+
+    let renderer: any;
+    await act(async () => {
+      renderer = create(
+        React.createElement(SetAsidePicker, { income: 5_000_000, goals, value: null, onChange })
+      );
+    });
+
+    await act(async () => {
+      findChip(renderer, '10%').props.onPress();
+    });
+
+    expect(onChange).toHaveBeenCalledWith({ goalId: 'goal-1', percent: 10 });
+  });
+
+  it('switches the goal while keeping the chosen percentage', async () => {
+    const onChange = vi.fn();
+    const goals = [
+      makeGoal({ id: 'goal-1', title: 'Dana Darurat' }),
+      makeGoal({ id: 'goal-2', title: 'Liburan' }),
+    ];
+
+    let renderer: any;
+    await act(async () => {
+      renderer = create(
+        React.createElement(SetAsidePicker, {
+          income: 5_000_000,
+          goals,
+          value: { goalId: 'goal-1', percent: 10 },
+          onChange,
+        })
+      );
+    });
+
+    await act(async () => {
+      findChip(renderer, 'goalChip-goal-2').props.onPress();
+    });
+
+    expect(onChange).toHaveBeenCalledWith({ goalId: 'goal-2', percent: 10 });
+  });
+
+  it('spells out the amount that will land in the selected goal', async () => {
+    let renderer: any;
+    await act(async () => {
+      renderer = create(
+        React.createElement(SetAsidePicker, {
+          income: 5_000_000,
+          goals: [makeGoal({ id: 'goal-1', title: 'Dana Darurat' })],
+          value: { goalId: 'goal-1', percent: 10 },
+          onChange: vi.fn(),
+        })
+      );
+    });
+
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain('Sisihkan ke target');
+    expect(json).toContain('Rp 500.000 masuk ke Dana Darurat');
+  });
+
+  it('disables a percentage whose share rounds down to zero', async () => {
+    let renderer: any;
+    await act(async () => {
+      renderer = create(
+        React.createElement(SetAsidePicker, {
+          income: 9_000,
+          goals: [makeGoal({ id: 'goal-1' })],
+          value: null,
+          onChange: vi.fn(),
+        })
+      );
+    });
+
+    expect(findChip(renderer, '10%').props.disabled).toBe(true);
+    expect(findChip(renderer, '5%').props.disabled).toBe(true);
+    expect(findChip(renderer, '20%').props.disabled).toBe(false);
+    expect(findChip(renderer, 'Tidak').props.disabled).toBeFalsy();
+  });
+});
+
 describe('goal copy', () => {
   const src = read('context/LanguageContext.tsx');
   const idBlock = src.slice(src.indexOf('  id: {'), src.indexOf('  en: {'));
@@ -406,6 +572,13 @@ describe('goal copy', () => {
     'goalEmptyOverdue',
     'goalCelebrateCta',
     'goalNotePlaceholder',
+    'goalContributorsTitle',
+    'goalTopSaver',
+    'setAsideTitle',
+    'setAsideNone',
+    'setAsideHint',
+    'setAsideNote',
+    'setAsideFailed',
   ];
 
   it('defines every goal copy key in both languages', () => {
@@ -430,6 +603,14 @@ describe('goal copy', () => {
     expect(src).toContain("goalCelebrateCta: 'Awesome!'");
     expect(src).toContain("goalNotePlaceholder: 'Catatan (opsional)'");
     expect(src).toContain("goalNotePlaceholder: 'Note (optional)'");
+    expect(src).toContain("setAsideTitle: 'Sisihkan ke target'");
+    expect(src).toContain("setAsideTitle: 'Set aside for a goal'");
+    expect(src).toContain("setAsideHint: '{amount} masuk ke {goal}'");
+    expect(src).toContain("setAsideHint: '{amount} goes to {goal}'");
+    expect(src).toContain("setAsideNote: 'Disisihkan dari {category}'");
+    expect(src).toContain(
+      "setAsideFailed: 'Pemasukan tersimpan, tapi gagal menyisihkan ke target. Coba setor manual.'"
+    );
     expect(src).toContain('goalOtterAchieved:');
     expect(src).toContain('goalOtterAchieved');
   });

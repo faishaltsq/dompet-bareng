@@ -21,9 +21,18 @@ import { Colors, Radius, Shadows, Motion } from '@/constants/theme';
 import OtterMascot, { type OtterVariant } from '@/components/OtterMascot';
 import EmptyState from '@/components/EmptyState';
 import GoalListItem from '@/components/GoalListItem';
+import ContributeSheet from '@/components/ContributeSheet';
+import GoalCelebration from '@/components/GoalCelebration';
+import SavingStreakCard from '@/components/SavingStreakCard';
+import ChallengeCard from '@/components/ChallengeCard';
+import ChallengeStartSheet from '@/components/ChallengeStartSheet';
 import { useGoals } from '@/hooks/useGoals';
+import { useChallenges } from '@/hooks/useChallenges';
 import { computeEnvelopeBalance } from '@/lib/envelopeAccounting';
-import { groupGoals, type Goal, type GoalStatus } from '@/lib/goals';
+import { isChallengeActive, type Challenge } from '@/lib/challenges';
+import { endChallenge } from '@/lib/challengesApi';
+import { showConfirm } from '@/lib/confirm';
+import { daysBetween, groupGoals, localToday, type Goal, type GoalStatus } from '@/lib/goals';
 import { formatRupiah } from '@/lib/utils';
 
 const SEGMENTS: GoalStatus[] = ['active', 'achieved', 'overdue'];
@@ -56,14 +65,31 @@ export default function GoalsScreen() {
   const { activeWorkspace, summary, loadingWorkspaces } = useWorkspace();
 
   const { goals, lastContributionByGoal, loading, error, refresh } = useGoals(activeWorkspace?.id);
+
+  // A goal write (new goal, deposit) bumps updated_at; that string is the only
+  // signal the challenge hook needs to recompute, so it keeps no channel of its own.
+  const goalsVersion = useMemo(() => goals.map(goal => goal.updated_at).join('|'), [goals]);
+  const {
+    challenges,
+    streak,
+    weekly52ById,
+    noSpendById,
+    refresh: refreshChallenges,
+  } = useChallenges(activeWorkspace?.id, goalsVersion);
+
   const [segment, setSegment] = useState<GoalStatus>('active');
   const [refreshing, setRefreshing] = useState(false);
+  const [challengeSheetVisible, setChallengeSheetVisible] = useState(false);
+  const [challengeDeposit, setChallengeDeposit] = useState<{ goal: Goal; amount: number } | null>(null);
+  const [challengeCelebration, setChallengeCelebration] = useState<Goal | null>(null);
+  const [challengeError, setChallengeError] = useState<string | null>(null);
 
   // Coming back from the form or the detail screen must show the new numbers.
   useFocusEffect(
     useCallback(() => {
       void refresh();
-    }, [refresh])
+      void refreshChallenges();
+    }, [refresh, refreshChallenges])
   );
 
   const grouped = useMemo(() => groupGoals(goals), [goals]);
@@ -77,9 +103,9 @@ export default function GoalsScreen() {
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
-    await refresh();
+    await Promise.all([refresh(), refreshChallenges()]);
     setRefreshing(false);
-  }, [refresh]);
+  }, [refresh, refreshChallenges]);
 
   const openGoal = useCallback(
     (goal: Goal) => {
@@ -91,6 +117,55 @@ export default function GoalsScreen() {
   const openForm = useCallback(() => {
     router.push({ pathname: '/goal-form' });
   }, [router]);
+
+  const today = localToday();
+
+  // Live challenges plus the ones that settled in the last week: a result card is
+  // worth seeing once, then it gets out of the way of the next challenge.
+  const visibleChallenges = useMemo(
+    () =>
+      challenges.filter(challenge => {
+        if (isChallengeActive(challenge, today)) return true;
+        if (challenge.ended_at != null) return false;
+        return daysBetween(challenge.end_date, today) <= 7;
+      }),
+    [challenges, today]
+  );
+
+  const openChallengeSheet = useCallback(() => setChallengeSheetVisible(true), []);
+
+  const handleChallengeDeposit = useCallback((goal: Goal, amount: number) => {
+    setChallengeDeposit({ goal, amount });
+  }, []);
+
+  // The deposit moved the streak and the 52-week progress, not only the goal balance.
+  const handleChallengeContributed = useCallback(
+    (updated: Goal, crossedTarget: boolean) => {
+      if (crossedTarget) setChallengeCelebration(updated);
+      void refresh();
+      void refreshChallenges();
+    },
+    [refresh, refreshChallenges]
+  );
+
+  const handleEndChallenge = useCallback(
+    (challenge: Challenge) => {
+      const title =
+        challenge.kind === 'weekly_52' ? t('challengeWeekly52Title') : t('challengeNoSpendTitle');
+      showConfirm(t('cancel'), title, t('challengeEndConfirm'), t('challengeEnd'), () => {
+        void (async () => {
+          try {
+            setChallengeError(null);
+            await endChallenge(challenge.id);
+            await refreshChallenges();
+          } catch {
+            setChallengeError(t('alertSystemError'));
+          }
+        })();
+      });
+    },
+    [refreshChallenges, t]
+  );
 
   const header = (
     <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
@@ -129,6 +204,37 @@ export default function GoalsScreen() {
             </Text>
           </View>
         </View>
+      </View>
+
+      {/* CHALLENGES & STREAK — its own section, spaced away from the header and the segments */}
+      <View style={styles.challengeSection}>
+        <View style={styles.challengeSectionHeader}>
+          <Text style={styles.challengeSectionTitle}>{t('challengeSectionTitle')}</Text>
+          <TouchableOpacity
+            onPress={openChallengeSheet}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={t('challengeStart')}
+          >
+            <Text style={styles.challengeStartText} numberOfLines={1}>
+              + {t('challengeStart')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <SavingStreakCard streak={streak} />
+
+        {visibleChallenges.map(challenge => (
+          <ChallengeCard
+            key={challenge.id}
+            challenge={challenge}
+            goal={goals.find(goal => goal.id === challenge.goal_id)}
+            weekly52={weekly52ById[challenge.id]}
+            noSpend={noSpendById[challenge.id]}
+            onDeposit={handleChallengeDeposit}
+            onEnd={() => handleEndChallenge(challenge)}
+          />
+        ))}
       </View>
 
       <View style={styles.segment}>
@@ -211,11 +317,11 @@ export default function GoalsScreen() {
         }
       />
 
-      {error ? (
+      {error || challengeError ? (
         <View style={styles.errorBar}>
           <Ionicons name="alert-circle-outline" size={16} color={Colors.expense} />
           <Text style={styles.errorText} numberOfLines={2}>
-            {error}
+            {error ?? challengeError}
           </Text>
         </View>
       ) : null}
@@ -232,6 +338,34 @@ export default function GoalsScreen() {
         <Ionicons name="add" size={22} color={Colors.textOnPrimary} />
         <Text style={styles.fabText}>{t('goalNew')}</Text>
       </TouchableOpacity>
+
+      <ChallengeStartSheet
+        visible={challengeSheetVisible}
+        goals={goals}
+        onClose={() => setChallengeSheetVisible(false)}
+        onCreated={() => {
+          void refresh();
+          void refreshChallenges();
+        }}
+      />
+
+      {challengeDeposit && (
+        <ContributeSheet
+          visible
+          goal={challengeDeposit.goal}
+          initialAmount={challengeDeposit.amount}
+          onClose={() => setChallengeDeposit(null)}
+          onDone={handleChallengeContributed}
+        />
+      )}
+
+      {challengeCelebration && (
+        <GoalCelebration
+          visible
+          goal={challengeCelebration}
+          onClose={() => setChallengeCelebration(null)}
+        />
+      )}
     </View>
   );
 }
@@ -248,6 +382,30 @@ const styles = StyleSheet.create({
   header: {
     paddingBottom: 12,
     gap: 12,
+  },
+  // The header's own gap already separates siblings; these margins widen the air
+  // around the challenge block so its cards never touch the title or the segments.
+  challengeSection: {
+    marginTop: 4,
+    marginBottom: 4,
+    gap: 10,
+  },
+  challengeSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  challengeSectionTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: Colors.textDark,
+  },
+  challengeStartText: {
+    flexShrink: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.primary,
   },
   headerTopRow: {
     flexDirection: 'row',

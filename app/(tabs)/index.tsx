@@ -58,6 +58,7 @@ import GoalCelebration from '@/components/GoalCelebration';
 import { computeEnvelopeBalance } from '@/lib/envelopeAccounting';
 import { groupGoals, type Goal } from '@/lib/goals';
 import { useGoals } from '@/hooks/useGoals';
+import { useChallenges } from '@/hooks/useChallenges';
 import UpcomingBillsCard from '@/components/UpcomingBillsCard';
 import { getUrgentBills, type RecurringBill } from '@/lib/billReminderEngine';
 import { supabase } from '@/lib/supabase';
@@ -183,15 +184,14 @@ export default function HomeScreen() {
   }, [recurringBills]);
 
   const handlePayAndRecordBill = useCallback((bill: RecurringBill) => {
-    const today = new Date().toISOString().split('T')[0];
+    // The modal records today's date itself, so only the form fields travel as params.
     router.push({
       pathname: '/modal',
       params: {
-        duplicateType: 'expense',
-        duplicateAmount: String(bill.amount),
-        duplicateCategory: bill.category,
-        duplicateDescription: `Pembayaran ${bill.title}`,
-        duplicateDate: today,
+        type: 'expense',
+        amount: String(bill.amount),
+        category: bill.category,
+        description: `Pembayaran ${bill.title}`,
       },
     });
   }, [router]);
@@ -202,6 +202,11 @@ export default function HomeScreen() {
     const grouped = groupGoals(goalsRaw);
     return [...grouped.active, ...grouped.overdue].slice(0, 5);
   }, [goalsRaw]);
+
+  // The streak is derived from the same deposits; `goalsVersion` changes when a
+  // goal does, which is exactly when a new deposit must move the flame chip.
+  const goalsVersion = useMemo(() => goalsRaw.map(goal => goal.updated_at).join('|'), [goalsRaw]);
+  const { streak: savingStreak } = useChallenges(activeWorkspace?.id, goalsVersion);
 
   const [contributeGoal, setContributeGoal] = useState<Goal | null>(null);
   const [celebrationGoal, setCelebrationGoal] = useState<Goal | null>(null);
@@ -267,15 +272,14 @@ export default function HomeScreen() {
   }, [expenseSplits]);
 
   const handleSettleUp = useCallback((transfer: SettlementTransfer) => {
-    const today = new Date().toISOString().split('T')[0];
     router.push({
       pathname: '/modal',
       params: {
-        duplicateType: 'expense',
-        duplicateAmount: String(transfer.amount),
-        duplicateCategory: 'Patungan',
-        duplicateDescription: `Pelunasan: ${transfer.fromName} ke ${transfer.toName}`,
-        duplicateDate: today,
+        type: 'expense',
+        amount: String(transfer.amount),
+        // 'Patungan' is not a stored category; the ledger row belongs to a real one.
+        category: 'Lainnya',
+        description: `Pelunasan: ${transfer.fromName} ke ${transfer.toName}`,
       },
     });
   }, [router]);
@@ -795,6 +799,7 @@ export default function HomeScreen() {
             onContribute={handleContribute}
             onSeeAll={handleSeeAllGoals}
             lastContributionByGoal={lastContributionByGoal}
+            streakWeeks={savingStreak.current}
           />
         </FadeSlideIn>
 
@@ -1419,6 +1424,7 @@ export default function HomeScreen() {
                   onContribute={handleContribute}
                   onSeeAll={handleSeeAllGoals}
                   lastContributionByGoal={lastContributionByGoal}
+                  streakWeeks={savingStreak.current}
                 />
               </View>
 
