@@ -6,10 +6,9 @@ import {
   StyleSheet,
   ActivityIndicator,
   TextInput,
-  Alert,
-  Platform,
   useWindowDimensions,
 } from 'react-native';
+import { showAlert } from '@/lib/appAlert';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -272,7 +271,7 @@ export default function StatisticsScreen() {
     const raw = budgetAmount.replace(/[^0-9]/g, '');
     const num = parseInt(raw, 10);
     if (!num || num <= 0) {
-      Alert.alert(t('alertAttention'), t('alertBudgetAmountInvalid'));
+      showAlert(t('alertAttention'), t('alertBudgetAmountInvalid'));
       return;
     }
 
@@ -308,18 +307,11 @@ export default function StatisticsScreen() {
         setEditingBudget(null);
         setBudgetAmount('');
       } else {
-        Alert.alert(t('alertFailed'), t('alertDeleteBudgetFailed'));
+        showAlert(t('alertFailed'), t('alertDeleteBudgetFailed'));
       }
     };
 
-    if (Platform.OS === 'web') {
-      if (window.confirm(t('deleteBudgetConfirm') || `Hapus batas anggaran untuk kategori "${budget.category}"?`)) {
-        doDelete();
-      }
-      return;
-    }
-
-    Alert.alert(
+    showAlert(
       t('deleteBudgetBtn') || 'Hapus Anggaran',
       t('deleteBudgetConfirm') || `Hapus batas anggaran untuk kategori "${budget.category}"?`,
       [

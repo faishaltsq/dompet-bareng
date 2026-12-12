@@ -7,10 +7,9 @@ import {
   StyleSheet,
   Image,
   ActivityIndicator,
-  Alert,
-  Platform,
   useWindowDimensions,
 } from 'react-native';
+import { showAlert } from '@/lib/appAlert';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,18 +44,6 @@ import { formatDateTime, formatRupiah } from '@/lib/utils';
 const SIGNED_URL_FRESH_MS = 4 * 60 * 1000;
 
 type MemberName = { display_name: string | null; email: string | null };
-
-/**
- * Alert.alert is a no-op on react-native-web, so a failure there would be silent.
- * Same platform branch as app/modal.tsx.
- */
-const showAlert = (title: string, message?: string) => {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined') window.alert([title, message].filter(Boolean).join('\n\n'));
-    return;
-  }
-  Alert.alert(title, message);
-};
 
 function formatDateRange(start: string, target: string | null, noDeadline: string): string {
   if (!target) return `${start} → ${noDeadline}`;

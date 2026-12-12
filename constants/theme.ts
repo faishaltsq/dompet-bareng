@@ -206,3 +206,18 @@ export const Spacing = {
   lg: 24,
   xl: 32,
 };
+
+/**
+ * Spread into the outer style of a popup or full-page form. It stays full width on a phone and
+ * stops at the cap, centred, on a wide window (web, tablet), where stretching across the whole
+ * screen made text and fields hard to read. Every cap is wider than a portrait phone, so phones
+ * look the same.
+ */
+export const CompactWidth = {
+  /** Calendar sheets. A day cell is a seventh of the sheet wide and almost as tall, so a wider sheet pushes weeks out of view. */
+  calendar: { width: '100%', maxWidth: 460, alignSelf: 'center' },
+  /** Every other bottom sheet and dialog. */
+  sheet: { width: '100%', maxWidth: 520, alignSelf: 'center' },
+  /** Full-page forms, such as Tambah transaksi and Target baru. */
+  form: { width: '100%', maxWidth: 560, alignSelf: 'center' },
+} as const;

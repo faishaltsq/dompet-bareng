@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import SwipeableModal from '@/components/SwipeableModal';
-import { Colors, Shadows } from '@/constants/theme';
+import { Colors, CompactWidth, Shadows } from '@/constants/theme';
 import { useLanguage } from '@/context/LanguageContext';
 
 export type DateFilterType = 'month' | 'day' | 'range' | 'all';
@@ -425,19 +425,9 @@ export default function CalendarDropdownModal({
   );
 }
 
-/**
- * A day cell is a seventh of the sheet wide and almost as tall, so the sheet stops growing
- * here. Uncapped, a desktop window pushed most of the month and the apply row below the
- * screen. Phones are narrower than this, so they look the same.
- */
-const SHEET_MAX_WIDTH = 460;
-
 const s = StyleSheet.create({
-  sheet: {
-    width: '100%',
-    maxWidth: SHEET_MAX_WIDTH,
-    alignSelf: 'center',
-  },
+  // Uncapped, a desktop window pushed most of the month and the apply row below the screen.
+  sheet: { ...CompactWidth.calendar },
   modalContainer: {
     paddingHorizontal: 16,
     paddingBottom: 24,

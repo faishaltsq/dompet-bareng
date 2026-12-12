@@ -7,11 +7,11 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
-  Alert,
   Image,
   Platform,
   Vibration,
 } from 'react-native';
+import { showAlert } from '@/lib/appAlert';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Animated, { FadeInDown, FadeIn } from 'react-native-reanimated';
@@ -32,7 +32,7 @@ import { scanTransactionImage } from '@/lib/gemini';
 import { resolveModalPrefill } from '@/lib/modalPrefill';
 import { uploadPrivateReceipt } from '@/lib/receipts';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, formatCurrencyInput, parseCurrencyInput } from '@/lib/utils';
-import { Colors, Shadows, Radius } from '@/constants/theme';
+import { Colors, CompactWidth, Shadows, Radius } from '@/constants/theme';
 import { useGoals } from '@/hooks/useGoals';
 import { addContribution } from '@/lib/goalsApi';
 import { resolveSetAsideAmount } from '@/lib/goals';
@@ -40,31 +40,6 @@ import { saveIncomeWithSetAside } from '@/lib/setAside';
 import ReceiptReviewModal from '@/components/ReceiptReviewModal';
 import KeyboardAwareScrollView from '@/components/KeyboardAwareScrollView';
 import SetAsidePicker, { type SetAsideValue } from '@/components/SetAsidePicker';
-
-const showAlert = (
-  title: string,
-  message?: string,
-  buttons?: Array<{ text: string; onPress?: () => void; style?: 'default' | 'cancel' | 'destructive' }>
-) => {
-  if (Platform.OS === 'web') {
-    const text = [title, message].filter(Boolean).join('\n\n');
-    if (!buttons || buttons.length <= 1) {
-      if (typeof window !== 'undefined') window.alert(text);
-      buttons?.[0]?.onPress?.();
-    } else {
-      const confirmed = typeof window !== 'undefined' ? window.confirm(text) : true;
-      if (confirmed) {
-        const okBtn = buttons.find((b) => b.style !== 'cancel') || buttons[0];
-        okBtn?.onPress?.();
-      } else {
-        const cancelBtn = buttons.find((b) => b.style === 'cancel');
-        cancelBtn?.onPress?.();
-      }
-    }
-    return;
-  }
-  Alert.alert(title, message, buttons as any);
-};
 
 async function getBase64FromUri(uri: string): Promise<string | null> {
   if (uri.startsWith('data:')) {
@@ -637,7 +612,8 @@ export default function AddTransactionModal() {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.background },
+  // A centred column on a wide web window; the cream around it is the navigator's own background.
+  root: { flex: 1, backgroundColor: Colors.background, ...CompactWidth.form },
   kav: { flex: 1 },
 
   header: {

@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  Alert,
   Image,
   TextInput,
   Modal,
@@ -14,6 +13,7 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
+import { showAlert } from '@/lib/appAlert';
 import { StatusBar } from 'expo-status-bar';
 import Animated, { FadeInDown, SlideInDown, FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -133,13 +133,13 @@ export default function SettingsScreen() {
 
   const handleToggleReminder = async (val: boolean) => {
     if (Platform.OS === 'web') {
-      Alert.alert(t('alertNotifWebTitle'), t('alertNotifWebBody'));
+      showAlert(t('alertNotifWebTitle'), t('alertNotifWebBody'));
       return;
     }
     setDailyReminder(val);
     if (val) {
       await scheduleDailyReminder(20, 0);
-      Alert.alert(t('alertReminderActive'), t('alertReminderBody'));
+      showAlert(t('alertReminderActive'), t('alertReminderBody'));
     } else {
       await cancelAllReminders();
     }
@@ -151,10 +151,10 @@ export default function SettingsScreen() {
     try {
       const requested = await requestPinWidget({ widgetName });
       if (!requested) {
-        Alert.alert(t('widgetPinUnsupportedTitle'), t('widgetPinUnsupportedDesc'));
+        showAlert(t('widgetPinUnsupportedTitle'), t('widgetPinUnsupportedDesc'));
       }
     } catch {
-      Alert.alert(t('widgetPinUnsupportedTitle'), t('widgetPinUnsupportedDesc'));
+      showAlert(t('widgetPinUnsupportedTitle'), t('widgetPinUnsupportedDesc'));
     }
   };
 
@@ -250,7 +250,7 @@ export default function SettingsScreen() {
       setLoggingIn(true);
       await signInWithGoogle();
     } catch (e: any) {
-      Alert.alert(t('alertFailed'), e?.message || t('alertGoogleLoginFailed'));
+      showAlert(t('alertFailed'), e?.message || t('alertGoogleLoginFailed'));
     } finally {
       setLoggingIn(false);
     }
@@ -259,7 +259,7 @@ export default function SettingsScreen() {
   const handleSaveProfileName = async () => {
     const trimmed = profileNameInput.trim();
     if (!trimmed) {
-      Alert.alert(t('alertAttention'), t('alertProfileNameEmpty'));
+      showAlert(t('alertAttention'), t('alertProfileNameEmpty'));
       return;
     }
     setSavingProfileName(true);
@@ -268,9 +268,9 @@ export default function SettingsScreen() {
     if (ok) {
       setEditProfileModalVisible(false);
       fetchMembers();
-      Alert.alert(t('alertSuccess'), t('alertProfileUpdated'));
+      showAlert(t('alertSuccess'), t('alertProfileUpdated'));
     } else {
-      Alert.alert(t('alertFailed'), t('alertProfileUpdateFailed'));
+      showAlert(t('alertFailed'), t('alertProfileUpdateFailed'));
     }
   };
 
@@ -280,7 +280,7 @@ export default function SettingsScreen() {
     if (!activeWorkspace) return;
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert(t('alertPermissionRequired'), t('alertGalleryPermission'));
+      showAlert(t('alertPermissionRequired'), t('alertGalleryPermission'));
       return;
     }
 
@@ -301,7 +301,7 @@ export default function SettingsScreen() {
       );
       setUploadingImage(false);
       if (!url) {
-        Alert.alert(t('alertFailed'), t('alertUploadImageFailed'));
+        showAlert(t('alertFailed'), t('alertUploadImageFailed'));
       }
     }
   };
@@ -312,12 +312,12 @@ export default function SettingsScreen() {
     const ok = await updateWorkspace(activeWorkspace.id, editWsName.trim());
     setSavingWsEdit(false);
     if (ok) setEditWsModalVisible(false);
-    else Alert.alert(t('alertFailed'), t('alertRenameWalletFailed'));
+    else showAlert(t('alertFailed'), t('alertRenameWalletFailed'));
   };
 
   const handleDeleteWorkspace = () => {
     if (!activeWorkspace) return;
-    Alert.alert(
+    showAlert(
       t('alertDeleteWallet'),
       `${t('alertDeleteWalletBody')} ("${activeWorkspace.name}")`,
       [
@@ -330,7 +330,7 @@ export default function SettingsScreen() {
             const ok = await deleteWorkspace(activeWorkspace.id);
             setDeletingWs(false);
             if (!ok) {
-              Alert.alert(t('alertFailed'), t('alertDeleteWalletFailed'));
+              showAlert(t('alertFailed'), t('alertDeleteWalletFailed'));
             }
           },
         },
@@ -340,7 +340,7 @@ export default function SettingsScreen() {
 
   const handleLeaveWorkspace = () => {
     if (!activeWorkspace) return;
-    Alert.alert(
+    showAlert(
       t('alertLeaveWallet'),
       `${t('alertLeaveWalletBody')} ("${activeWorkspace.name}")`,
       [
@@ -353,7 +353,7 @@ export default function SettingsScreen() {
             const ok = await leaveWorkspace(activeWorkspace.id);
             setLeavingWs(false);
             if (!ok) {
-              Alert.alert(t('alertFailed'), t('alertLeaveWalletFailed'));
+              showAlert(t('alertFailed'), t('alertLeaveWalletFailed'));
             }
           },
         },
@@ -378,12 +378,12 @@ export default function SettingsScreen() {
         setMemberToKick(null);
         setKickReason('');
         fetchMembers();
-        Alert.alert(t('alertSuccess'), t('alertKickSuccess'));
+        showAlert(t('alertSuccess'), t('alertKickSuccess'));
       } else {
-        Alert.alert(t('alertFailed'), t('alertKickFailed'));
+        showAlert(t('alertFailed'), t('alertKickFailed'));
       }
     } catch (e: any) {
-      Alert.alert(t('alertError'), e?.message || t('alertSystemError'));
+      showAlert(t('alertError'), e?.message || t('alertSystemError'));
     } finally {
       setKicking(false);
     }
@@ -391,7 +391,7 @@ export default function SettingsScreen() {
 
   const handleShare = async () => {
     if (!isRegisteredUser) {
-      Alert.alert(
+      showAlert(
         t('alertLoginRequired'),
         t('alertLoginRequiredBody'),
         [
@@ -415,10 +415,10 @@ export default function SettingsScreen() {
         setModalScope(inviteScope);
         setInviteModalVisible(true);
       } else {
-        Alert.alert(t('alertFailed'), 'Tidak dapat membuat link undangan. Pastikan kamu terhubung ke internet.');
+        showAlert(t('alertFailed'), 'Tidak dapat membuat link undangan. Pastikan kamu terhubung ke internet.');
       }
     } catch (e: any) {
-      Alert.alert(t('alertError'), e?.message || t('alertSystemError'));
+      showAlert(t('alertError'), e?.message || t('alertSystemError'));
     } finally {
       setSharing(false);
     }
@@ -427,12 +427,12 @@ export default function SettingsScreen() {
   const handleJoinWithInput = () => {
     const raw = joinInput.trim();
     if (!raw) {
-      Alert.alert(t('alertAttention'), t('alertJoinInputEmpty'));
+      showAlert(t('alertAttention'), t('alertJoinInputEmpty'));
       return;
     }
     const parsed = parseInviteInput(raw, 'manual');
     if (!parsed) {
-      Alert.alert(t('alertFailed'), t('alertJoinFormatInvalid'));
+      showAlert(t('alertFailed'), t('alertJoinFormatInvalid'));
       return;
     }
     setJoinModalVisible(false);
@@ -441,17 +441,10 @@ export default function SettingsScreen() {
   };
 
   const handleSignOut = () => {
-    if (Platform.OS === 'web') {
-      // Alert.alert tidak support tombol di web
-      if (window.confirm(`${t('alertSignOutTitle')} — ${t('alertSignOutBody')}`)) {
-        signOut();
-      }
-    } else {
-      Alert.alert(t('alertSignOutTitle'), t('alertSignOutBody'), [
-        { text: t('cancel'), style: 'cancel' },
-        { text: t('btnSignOut'), style: 'destructive', onPress: signOut },
-      ]);
-    }
+    showAlert(t('alertSignOutTitle'), t('alertSignOutBody'), [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('btnSignOut'), style: 'destructive', onPress: signOut },
+    ]);
   };
 
   const isAdmin = activeWorkspace?.role === 'admin';

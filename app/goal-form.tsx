@@ -9,9 +9,9 @@ import {
   KeyboardAvoidingView,
   Platform,
   Switch,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
+import { showAlert } from '@/lib/appAlert';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +21,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { useLanguage } from '@/context/LanguageContext';
 import type { TranslationKey } from '@/context/LanguageContext';
-import { Colors, Radius, Shadows } from '@/constants/theme';
+import { Colors, CompactWidth, Radius, Shadows } from '@/constants/theme';
 import KeyboardAwareScrollView from '@/components/KeyboardAwareScrollView';
 import GoalDatePicker from '@/components/GoalDatePicker';
 import GoalOtterHero from '@/components/GoalOtterHero';
@@ -42,14 +42,6 @@ import { resolveGoalImageUrl, uploadGoalImage } from '@/lib/goalImages';
 import { formatCurrencyInput, formatRupiah, parseCurrencyInput } from '@/lib/utils';
 
 const DURATION_PRESETS: Array<3 | 6 | 12> = [3, 6, 12];
-
-const showAlert = (title: string, message?: string) => {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined') window.alert([title, message].filter(Boolean).join('\n\n'));
-    return;
-  }
-  Alert.alert(title, message);
-};
 
 async function getBase64FromUri(uri: string): Promise<string | null> {
   if (uri.startsWith('data:')) {
@@ -517,6 +509,8 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: Colors.background,
+    // A centred column on a wide web window; the cream around it is the navigator's own background.
+    ...CompactWidth.form,
   },
   centered: {
     alignItems: 'center',

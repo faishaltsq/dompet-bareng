@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Radius, Shadows } from '@/constants/theme';
+import { Colors, CompactWidth, Radius, Shadows } from '@/constants/theme';
 import SwipeableModal from '@/components/SwipeableModal';
 import { useLanguage } from '@/context/LanguageContext';
 import { buildMonthGrid } from '@/lib/goals';
@@ -27,13 +27,6 @@ const MONTHS_EN = [
 
 const DAYS_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const DAYS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-/**
- * A day cell is a seventh of the sheet wide and almost as tall, so the sheet stops growing
- * here. Uncapped, a desktop window made each day ~254px tall and pushed most of the month
- * out of the 520px sheet. Phones are narrower than this, so they look the same.
- */
-const SHEET_MAX_WIDTH = 460;
 
 function parseDateKey(value: string | null): { year: number; monthIndex: number } | null {
   if (!value) return null;
@@ -170,11 +163,8 @@ export default function GoalDatePicker({
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    width: '100%',
-    maxWidth: SHEET_MAX_WIDTH,
-    alignSelf: 'center',
-  },
+  // Uncapped, a desktop window made each day ~254px tall and pushed most of the month out of view.
+  sheet: { ...CompactWidth.calendar },
   container: {
     paddingHorizontal: 4,
     paddingBottom: 12,

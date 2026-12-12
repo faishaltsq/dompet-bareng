@@ -83,7 +83,7 @@ vi.mock('react-native', () => ({
   Alert: { alert: vi.fn() },
   StyleSheet: { create: (s: unknown) => s, flatten: (s: unknown) => s ?? {}, absoluteFill: {} },
   // Web is the stricter branch: Alert.alert is a no-op there, so anything the
-  // components lean on for confirmation must go through window.confirm.
+  // components lean on for confirmation must go through lib/confirm, which asks in the app's own panel.
   Platform: { OS: 'web', select: (obj: any) => obj.web },
   useWindowDimensions: () => ({ width: 390, height: 844 }),
 }));
@@ -140,6 +140,7 @@ import ChallengeCard from '../../components/ChallengeCard';
 import ChallengeStartSheet from '../../components/ChallengeStartSheet';
 import ContributeSheet from '../../components/ContributeSheet';
 import { showConfirm } from '../confirm';
+import { currentAlert, dismissAlert, resolveAlert } from '../appAlert';
 import {
   computeNoSpend,
   computeSaveRegular,
@@ -762,10 +763,6 @@ describe('ContributeSheet initial amount', () => {
 });
 
 describe('shared confirm helper', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it('lives in lib/confirm and is reused by the goal detail screen and the goals tab', () => {
     const detail = read('app/goal/[id].tsx');
     expect(detail).not.toContain('const showConfirm =');
@@ -776,19 +773,22 @@ describe('shared confirm helper', () => {
     expect(goalsTab).toContain('challengeEndConfirm');
   });
 
-  it('runs the callback only when the user confirms', () => {
-    const yes = vi.fn(() => true);
-    vi.stubGlobal('window', { confirm: yes });
+  it('asks in the app panel on web and runs the callback only when the user confirms', () => {
     const onConfirm = vi.fn();
     showConfirm('Batal', 'Hentikan', 'Yakin?', 'Hentikan', onConfirm);
-    expect(yes).toHaveBeenCalledWith('Hentikan\n\nYakin?');
-    expect(onConfirm).toHaveBeenCalledTimes(1);
+    const asked = currentAlert();
+    expect(asked).toMatchObject({ title: 'Hentikan', message: 'Yakin?' });
+    expect(asked?.buttons?.map(button => button.style)).toEqual(['cancel', 'destructive']);
 
-    const no = vi.fn(() => false);
-    vi.stubGlobal('window', { confirm: no });
-    const onCancel = vi.fn();
-    showConfirm('Batal', 'Hentikan', 'Yakin?', 'Hentikan', onCancel);
-    expect(onCancel).not.toHaveBeenCalled();
+    // Closing the panel counts as Cancel.
+    dismissAlert(asked!.id);
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    showConfirm('Batal', 'Hentikan', 'Yakin?', 'Hentikan', onConfirm);
+    const again = currentAlert()!;
+    resolveAlert(again.id, again.buttons?.find(button => button.style === 'destructive'));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(currentAlert()).toBeUndefined();
   });
 });
 

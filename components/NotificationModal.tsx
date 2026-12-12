@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNotifications, AppNotification } from '@/context/NotificationContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { Colors, Shadows, Radius } from '@/constants/theme';
+import { Colors, CompactWidth, Shadows, Radius } from '@/constants/theme';
 import SwipeableModal from './SwipeableModal';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -444,7 +444,7 @@ const s = StyleSheet.create({
 
   // Detail Modal Styles
   detailCard: {
-    width: '100%',
+    ...CompactWidth.sheet,
     backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: 20,

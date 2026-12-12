@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, Shadows, Radius } from '@/constants/theme';
+import { Colors, CompactWidth, Shadows, Radius } from '@/constants/theme';
 import KeyboardAwareScrollView from '@/components/KeyboardAwareScrollView';
 import { useKeyboardFrame } from '@/hooks/useKeyboardFrame';
 import { keyboardOverlap, sheetMaxHeight } from '@/lib/keyboardLayout';
@@ -244,6 +244,8 @@ const s = StyleSheet.create({
     borderTopRightRadius: 32,
     // Clay sheet: boxShadow only (an extra `elevation` would draw a second shadow on Android).
     ...Shadows.clayFloat,
+    // Full width on a phone; compact and centred on a wide web window.
+    ...CompactWidth.sheet,
   },
   dragZone: {
     width: '100%',

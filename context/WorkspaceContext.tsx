@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useState, useCallback, useRef, useMemo } from 'react';
-import { Share, Alert, AppState, Platform } from 'react-native';
+import { Share, AppState } from 'react-native';
+import { showAlert } from '@/lib/appAlert';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
@@ -386,7 +387,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
               await AsyncStorage.removeItem(CACHE_ACTIVE_WS_KEY(user.id)).catch(() => {});
               activeRef.current = null;
               setActiveWorkspaceState(null);
-              Alert.alert(
+              showAlert(
                 'Dikeluarkan dari Dompet 👋',
                 `Kamu telah dikeluarkan dari dompet "${kickedWsName}". Silakan periksa lonceng notifikasi untuk alasan lengkapnya.`
               );
@@ -927,7 +928,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         b => b.id !== id && b.category.toLowerCase() === category.toLowerCase()
       );
       if (exists) {
-        Alert.alert(
+        showAlert(
           'Kategori Sudah Ada',
           `Batas anggaran untuk kategori "${category}" sudah ada. Silakan pilih kategori lain atau ubah anggaran yang ada.`
         );
