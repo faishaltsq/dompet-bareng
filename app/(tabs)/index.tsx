@@ -9,13 +9,13 @@ import {
   Modal,
   TextInput,
   ActivityIndicator,
-  Alert,
   Platform,
   RefreshControl,
   Image,
   Vibration,
   useWindowDimensions,
 } from 'react-native';
+import { showAlert } from '@/lib/appAlert';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Animated, {
@@ -293,7 +293,7 @@ export default function HomeScreen() {
   const handleCreate = useCallback(async (name: string) => {
     const ws = await createWorkspace(name);
     if (ws) setShowCreate(false);
-    else Alert.alert(t('alertFailed'), t('alertCreateWalletFailed'));
+    else showAlert(t('alertFailed'), t('alertCreateWalletFailed'));
   }, [createWorkspace]);
 
   const handleRefresh = async () => {
@@ -337,19 +337,11 @@ export default function HomeScreen() {
       Vibration.vibrate([0, 80, 60, 120]);
       const ok = await deleteTransaction(id);
       if (!ok) {
-        Alert.alert(t('alertFailed'), t('deleteTransactionFailed'));
+        showAlert(t('alertFailed'), t('deleteTransactionFailed'));
       }
     };
 
-    if (Platform.OS === 'web') {
-      const confirmed = window.confirm(t('deleteTransactionConfirm'));
-      if (confirmed) {
-        doDelete();
-      }
-      return;
-    }
-
-    Alert.alert(t('deleteTransactionBtn'), t('deleteTransactionConfirm'), [
+    showAlert(t('deleteTransactionBtn'), t('deleteTransactionConfirm'), [
       { text: t('cancel'), style: 'cancel' },
       {
         text: t('delete'),
@@ -420,11 +412,11 @@ export default function HomeScreen() {
     }
     try {
       await saveTransactionsCsvNative(csv, fileName);
-      Alert.alert('Export CSV', `${filteredTransactions.length} transaksi tersimpan sebagai ${fileName}.`);
+      showAlert('Export CSV', `${filteredTransactions.length} transaksi tersimpan sebagai ${fileName}.`);
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
       if (message.includes('cancelled')) return;
-      Alert.alert('Gagal export CSV', message || 'Folder tujuan tidak bisa ditulis. Coba lagi.');
+      showAlert('Gagal export CSV', message || 'Folder tujuan tidak bisa ditulis. Coba lagi.');
     }
   }, [filteredTransactions, activeWorkspace]);
 

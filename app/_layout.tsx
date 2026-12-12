@@ -11,6 +11,7 @@ import { WorkspaceProvider } from '@/context/WorkspaceContext';
 import { NotificationProvider } from '@/context/NotificationContext';
 import { LanguageProvider, useLanguage } from '@/context/LanguageContext';
 import { MascotOverlay } from '@/components/MascotOverlay';
+import AppAlertHost from '@/components/AppAlertHost';
 import OfflineBanner from '@/components/OfflineBanner';
 import { readPendingInvite, clearPendingInvite } from '@/lib/pendingInvite';
 import { useInviteNavigation } from '@/hooks/useInviteNavigation';
@@ -167,6 +168,7 @@ function RootLayoutNav() {
         <Stack.Screen name="download" options={{ title: t('downloadAndroidApp'), headerShown: false }} />
       </Stack>
       {session && <MascotOverlay />}
+      <AppAlertHost />
     </ThemeProvider>
   );
 }

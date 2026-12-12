@@ -38,7 +38,7 @@ import { useWorkspace } from '@/context/WorkspaceContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { parseTransaction, askOtter, isAIAvailable, ParsedTransaction } from '@/lib/gemini';
 import { formatRupiah } from '@/lib/utils';
-import { Colors, Shadows, Radius } from '@/constants/theme';
+import { Colors, CompactWidth, Shadows, Radius } from '@/constants/theme';
 import { useKeyboardFrame } from '@/hooks/useKeyboardFrame';
 import { keyboardOverlap } from '@/lib/keyboardLayout';
 import {
@@ -915,6 +915,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 10,
     ...Shadows.clayFloat,
+    ...CompactWidth.sheet,
   },
   dragHandleArea: {
     width: '100%',

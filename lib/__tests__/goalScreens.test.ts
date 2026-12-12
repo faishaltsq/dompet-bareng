@@ -378,9 +378,9 @@ describe('Goal detail screen', () => {
   });
 
   it('surfaces failures on web as well, where Alert.alert is a no-op', () => {
-    // Same platform branch as app/modal.tsx: window.alert on web, Alert.alert on native.
-    expect(src).toContain('window.alert');
-    expect(src).toContain('Platform.OS === \'web\'');
+    // The shared helper shows the app's own panel on web and the system alert on phones.
+    expect(src).toContain("from '@/lib/appAlert'");
+    expect(src).not.toContain('const showAlert =');
   });
 
   it('refreshes on focus and edits through the form route', () => {

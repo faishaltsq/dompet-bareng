@@ -16,7 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { useLanguage } from '@/context/LanguageContext';
 import type { TranslationKey } from '@/context/LanguageContext';
-import { Colors, Radius, Shadows } from '@/constants/theme';
+import { Colors, CompactWidth, Radius, Shadows } from '@/constants/theme';
 import KeyboardAwareScrollView from '@/components/KeyboardAwareScrollView';
 import GoalDatePicker from '@/components/GoalDatePicker';
 import ClayButton from '@/components/ClayButton';
@@ -469,6 +469,8 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: Colors.background,
+    // A centred column on a wide web window; the cream around it is the navigator's own background.
+    ...CompactWidth.form,
   },
   flex: {
     flex: 1,

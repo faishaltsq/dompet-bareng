@@ -9,7 +9,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, Radius, Shadows } from '@/constants/theme';
+import { Colors, CompactWidth, Radius, Shadows } from '@/constants/theme';
 import { receiptCategoryOptions, receiptCategorySelection } from '@/lib/receiptCategories';
 import { Ionicons } from '@expo/vector-icons';
 import KeyboardAwareScrollView from '@/components/KeyboardAwareScrollView';
@@ -190,6 +190,7 @@ const styles = StyleSheet.create({
     padding: 20,
     maxHeight: '85%',
     ...Shadows.clayFloat,
+    ...CompactWidth.sheet,
   },
   header: {
     flexDirection: 'row',

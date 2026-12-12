@@ -1,9 +1,8 @@
-import { Alert, Platform } from 'react-native';
+import { showAlert } from './appAlert';
 
 /**
- * Confirmation dialog that also works on web, where `Alert.alert` is a no-op.
- * Same platform branch as `app/modal.tsx`: `window.confirm` on web, the native
- * alert (destructive confirm) everywhere else.
+ * Destructive confirmation that also works on web, where `Alert.alert` is a no-op:
+ * `showAlert` asks in the app's own panel there and the native alert everywhere else.
  *
  * Shared so the goal detail screen and the Goals tab cannot drift apart; every
  * caller passes its own labels, so the helper stays free of i18n.
@@ -15,14 +14,7 @@ export const showConfirm = (
   confirmLabel: string,
   onConfirm: () => void
 ): void => {
-  if (Platform.OS === 'web') {
-    const text = [title, message].filter(Boolean).join('\n\n');
-    const confirmed = typeof window !== 'undefined' ? window.confirm(text) : true;
-    if (confirmed) onConfirm();
-    return;
-  }
-
-  Alert.alert(title, message, [
+  showAlert(title, message, [
     { text: cancelLabel, style: 'cancel' },
     { text: confirmLabel, style: 'destructive', onPress: onConfirm },
   ]);

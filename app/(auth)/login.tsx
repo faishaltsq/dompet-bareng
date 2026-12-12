@@ -1,7 +1,8 @@
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  ActivityIndicator, Alert, Image, Platform,
+  ActivityIndicator, Image, Platform,
 } from 'react-native';
+import { showAlert } from '@/lib/appAlert';
 import { useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,7 +23,7 @@ export default function LoginScreen() {
     try {
       await signInWithGoogle();
     } catch (e: any) {
-      Alert.alert(t('alertLoginFailed'), e?.message || t('alertFailed'));
+      showAlert(t('alertLoginFailed'), e?.message || t('alertFailed'));
     } finally {
       clearTimeout(timeout);
       setLoading(false);

@@ -6,8 +6,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Image,
-  Alert,
-  Platform,
   ActivityIndicator,
   TextInput,
   Modal,
@@ -15,6 +13,7 @@ import {
   Pressable,
   Vibration,
 } from 'react-native';
+import { showAlert } from '@/lib/appAlert';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Animated, { FadeInDown, FadeIn } from 'react-native-reanimated';
@@ -148,16 +147,16 @@ export default function TransactionDetailScreen() {
   const handleSaveEdit = async () => {
     const cleanAmount = parseInt(editAmount.replace(/\D/g, ''), 10);
     if (isNaN(cleanAmount) || cleanAmount <= 0) {
-      Alert.alert(t('alertAttention'), t('alertAmountPositive'));
+      showAlert(t('alertAttention'), t('alertAmountPositive'));
       return;
     }
     if (!editCategory.trim()) {
-      Alert.alert(t('alertAttention'), t('alertCategoryEmpty'));
+      showAlert(t('alertAttention'), t('alertCategoryEmpty'));
       return;
     }
     const cleanDate = editDate.trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
-      Alert.alert(t('alertFailed'), t('dateFormatHint'));
+      showAlert(t('alertFailed'), t('dateFormatHint'));
       return;
     }
 
@@ -172,9 +171,9 @@ export default function TransactionDetailScreen() {
 
     if (ok) {
       setEditModalVisible(false);
-      Alert.alert(t('alertSuccess'), t('updateTransactionSuccess'));
+      showAlert(t('alertSuccess'), t('updateTransactionSuccess'));
     } else {
-      Alert.alert(t('alertFailed'), t('updateTransactionFailed'));
+      showAlert(t('alertFailed'), t('updateTransactionFailed'));
     }
   };
 
@@ -186,20 +185,12 @@ export default function TransactionDetailScreen() {
     if (success) {
       router.back();
     } else {
-      Alert.alert(t('alertFailed'), t('deleteTransactionFailed'));
+      showAlert(t('alertFailed'), t('deleteTransactionFailed'));
     }
   };
 
   const handleDelete = () => {
-    if (Platform.OS === 'web') {
-      const confirmed = window.confirm(t('deleteTransactionConfirm'));
-      if (confirmed) {
-        doDelete();
-      }
-      return;
-    }
-
-    Alert.alert(
+    showAlert(
       t('deleteTransactionBtn'),
       t('deleteTransactionConfirm'),
       [
