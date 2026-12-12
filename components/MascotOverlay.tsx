@@ -905,7 +905,9 @@ const s = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalBackdrop: {
-    flex: 1,
+    // The whole window, not only the strip above the panel: on a wide window the panel is
+    // narrower than the screen, and a click beside it has to close it too.
+    ...StyleSheet.absoluteFill,
   },
   bottomSheet: {
     backgroundColor: Colors.background,

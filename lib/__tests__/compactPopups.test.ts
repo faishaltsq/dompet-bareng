@@ -75,6 +75,12 @@ describe('popups on a wide window', () => {
     expect(styleBlock(read(file), key)).toContain('...CompactWidth.sheet');
   });
 
+  it('gives the mascot chat a backdrop over the whole window, so a click beside the narrowed panel closes it', () => {
+    // A backdrop that only filled the strip above the panel ignored clicks beside it, and on web
+    // its focus ring ran across the window as a line level with the panel's top edge.
+    expect(styleBlock(read('components/MascotOverlay.tsx'), 'modalBackdrop')).toContain('...StyleSheet.absoluteFill');
+  });
+
   it.each([['app/modal.tsx'], ['app/goal-form.tsx'], ['app/challenge-form.tsx']])(
     'keeps the form in %s in a centred column instead of stretching across the window',
     file => {
