@@ -1,16 +1,27 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  CHALLENGE_KINDS,
+  CHALLENGE_PERIODS,
+  CHALLENGE_RESULT_DAYS,
   NO_SPEND_EXCLUDED_CATEGORIES,
   WEEKLY_52_TOTAL_UNITS,
+  challengeTitleKey,
   computeNoSpend,
+  computeSaveRegular,
   computeSavingStreak,
+  computeSpendCap,
+  formatChallengeDate,
   computeWeekly52,
   isChallengeActive,
+  isChallengeVisible,
+  periodStartDate,
   pickStreakOtter,
+  saveRegularEndDate,
+  shiftDays,
   weekStart,
   type Challenge,
 } from '@/lib/challenges';
-import { toLocalDateString } from '@/lib/goals';
+import { addMonthsClamped, durationPresetToDate, toLocalDateString } from '@/lib/goals';
 
 function makeChallenge(partial: Partial<Challenge> = {}): Challenge {
   return {
@@ -25,6 +36,9 @@ function makeChallenge(partial: Partial<Challenge> = {}): Challenge {
     end_date: '2027-12-05',
     ended_at: null,
     created_at: '2026-12-07T10:00:00Z',
+    title: null,
+    category: null,
+    period: null,
     ...partial,
   };
 }
@@ -283,5 +297,236 @@ describe('pickStreakOtter', () => {
       variant: 'crying',
       speechKey: 'streakOtterBroken',
     });
+  });
+});
+
+describe('challenge kinds and periods', () => {
+  it('lists every kind the table accepts and the three saving periods', () => {
+    expect(CHALLENGE_KINDS).toEqual(['weekly_52', 'no_spend', 'save_regular', 'spend_cap']);
+    expect(CHALLENGE_PERIODS).toEqual(['day', 'week', 'month']);
+  });
+
+  it('maps each kind to its own title copy', () => {
+    expect(challengeTitleKey('weekly_52')).toBe('challengeWeekly52Title');
+    expect(challengeTitleKey('no_spend')).toBe('challengeNoSpendTitle');
+    expect(challengeTitleKey('save_regular')).toBe('challengeSaveRegularTitle');
+    expect(challengeTitleKey('spend_cap')).toBe('challengeSpendCapTitle');
+  });
+});
+
+describe('addMonthsClamped', () => {
+  it('anchors on the start day and clamps to the end of a shorter month', () => {
+    expect(addMonthsClamped('2027-01-31', 1)).toBe('2027-02-28');
+    expect(addMonthsClamped('2027-01-31', 2)).toBe('2027-03-31');
+    expect(addMonthsClamped('2028-01-31', 1)).toBe('2028-02-29');
+    expect(addMonthsClamped('2026-11-30', 3)).toBe('2027-02-28');
+    expect(addMonthsClamped('2026-12-14', 0)).toBe('2026-12-14');
+  });
+
+  it('is what the goal duration presets use', () => {
+    expect(durationPresetToDate('2026-01-31', 3)).toBe(addMonthsClamped('2026-01-31', 3));
+  });
+});
+
+describe('saveRegularEndDate', () => {
+  // The same dates appear in supabase/tests/goals/custom_challenges.sql, so the
+  // client and the table's end-date check can never drift apart unnoticed.
+  it('ends the day before the period that would follow the last deposit', () => {
+    expect(saveRegularEndDate('2026-12-14', 'day', 30)).toBe('2027-01-12');
+    expect(saveRegularEndDate('2026-12-14', 'week', 10)).toBe('2027-02-21');
+    expect(saveRegularEndDate('2027-01-31', 'month', 1)).toBe('2027-02-27');
+    expect(saveRegularEndDate('2027-01-31', 'month', 3)).toBe('2027-04-29');
+    expect(saveRegularEndDate('2026-12-14', 'week', 4)).toBe('2027-01-10');
+  });
+
+  it('is the start date itself for a single daily deposit', () => {
+    expect(saveRegularEndDate('2026-12-14', 'day', 1)).toBe('2026-12-14');
+  });
+
+  it('starts every period from the anchor day', () => {
+    expect(periodStartDate('2027-01-31', 'month', 1)).toBe('2027-02-28');
+    expect(periodStartDate('2027-01-31', 'month', 2)).toBe('2027-03-31');
+    expect(periodStartDate('2026-12-14', 'week', 2)).toBe('2026-12-28');
+    expect(periodStartDate('2026-12-14', 'day', 0)).toBe('2026-12-14');
+    expect(shiftDays('2026-12-31', 1)).toBe('2027-01-01');
+  });
+});
+
+describe('computeSaveRegular', () => {
+  const daily = makeChallenge({
+    kind: 'save_regular',
+    title: 'Nabung harian',
+    unit_amount: 20000,
+    target_count: 30,
+    period: 'day',
+    start_date: '2026-12-14',
+    end_date: '2027-01-12',
+  });
+
+  it('is on track when the deposits cover every day so far', () => {
+    const result = computeSaveRegular(daily, 100000, '2026-12-18');
+    expect(result).toEqual({
+      periodNumber: 5,
+      totalPeriods: 30,
+      completedPeriods: 5,
+      amountPerPeriod: 20000,
+      amountToCatchUp: 0,
+      savedSoFar: 100000,
+      grandTotal: 600000,
+      status: 'on_track',
+    });
+  });
+
+  it('is behind and asks for the missing days', () => {
+    const result = computeSaveRegular(daily, 60000, '2026-12-18');
+    expect(result.status).toBe('behind');
+    expect(result.completedPeriods).toBe(3);
+    expect(result.amountToCatchUp).toBe(40000);
+  });
+
+  it('is done once the whole run is saved, even before the end date', () => {
+    const result = computeSaveRegular(daily, 600000, '2026-12-20');
+    expect(result.status).toBe('done');
+    expect(result.completedPeriods).toBe(30);
+  });
+
+  it('waits for a start date in the future', () => {
+    const result = computeSaveRegular(daily, 0, '2026-12-13');
+    expect(result.status).toBe('upcoming');
+    expect(result.periodNumber).toBe(0);
+    expect(result.amountToCatchUp).toBe(0);
+  });
+
+  it('fails once the end date has passed without the full amount', () => {
+    const result = computeSaveRegular(daily, 300000, '2027-01-13');
+    expect(result.status).toBe('failed');
+    expect(result.periodNumber).toBe(30);
+  });
+
+  it('never counts a net withdrawal as negative savings', () => {
+    expect(computeSaveRegular(daily, -50000, '2026-12-18').savedSoFar).toBe(0);
+  });
+
+  it('counts weeks from the start day, not from Monday', () => {
+    const weekly = makeChallenge({
+      kind: 'save_regular',
+      unit_amount: 100000,
+      target_count: 10,
+      period: 'week',
+      start_date: '2026-12-14',
+      end_date: '2027-02-21',
+    });
+    expect(computeSaveRegular(weekly, 0, '2026-12-27').periodNumber).toBe(2);
+    expect(computeSaveRegular(weekly, 0, '2026-12-28').periodNumber).toBe(3);
+  });
+
+  it('opens a monthly period on the clamped day of a short month', () => {
+    const monthly = makeChallenge({
+      kind: 'save_regular',
+      unit_amount: 500000,
+      target_count: 3,
+      period: 'month',
+      start_date: '2027-01-31',
+      end_date: '2027-04-29',
+    });
+    expect(computeSaveRegular(monthly, 500000, '2027-02-27').periodNumber).toBe(1);
+    const secondMonth = computeSaveRegular(monthly, 500000, '2027-02-28');
+    expect(secondMonth.periodNumber).toBe(2);
+    expect(secondMonth.status).toBe('behind');
+    expect(secondMonth.amountToCatchUp).toBe(500000);
+  });
+});
+
+describe('computeSpendCap', () => {
+  const cap = makeChallenge({
+    kind: 'spend_cap',
+    title: 'Hemat makan',
+    goal_id: null,
+    unit_amount: 500000,
+    category: 'Makan & Minum',
+    start_date: '2026-12-14',
+    end_date: '2027-01-12',
+  });
+
+  it('reports what is left and a daily allowance rounded down to hundreds', () => {
+    expect(computeSpendCap(cap, 200000, '2026-12-23')).toEqual({
+      cap: 500000,
+      spent: 200000,
+      remaining: 300000,
+      daysLeft: 21,
+      dailyAllowance: 14200,
+      usedRatio: 0.4,
+      status: 'on_track',
+    });
+  });
+
+  it('fails as soon as the cap is crossed, before the end date', () => {
+    const result = computeSpendCap(cap, 500001, '2026-12-20');
+    expect(result.status).toBe('failed');
+    expect(result.remaining).toBe(0);
+  });
+
+  it('is still on track at exactly the cap', () => {
+    const result = computeSpendCap(cap, 500000, '2026-12-20');
+    expect(result.status).toBe('on_track');
+    expect(result.dailyAllowance).toBe(0);
+  });
+
+  it('is done once the window closes under the cap', () => {
+    const result = computeSpendCap(cap, 450000, '2027-01-13');
+    expect(result.status).toBe('done');
+    expect(result.daysLeft).toBe(0);
+    expect(result.dailyAllowance).toBe(0);
+  });
+
+  it('counts the whole window before it starts', () => {
+    const result = computeSpendCap(cap, 0, '2026-12-10');
+    expect(result.status).toBe('upcoming');
+    expect(result.daysLeft).toBe(30);
+  });
+});
+
+describe('computeNoSpend for a challenge that has not started', () => {
+  it('waits, and counts the days left from the start date', () => {
+    const later = makeChallenge({
+      kind: 'no_spend',
+      goal_id: null,
+      unit_amount: null,
+      target_count: 10,
+      start_date: '2027-01-01',
+      end_date: '2027-01-31',
+    });
+    const result = computeNoSpend(later, [], '2026-12-20');
+    expect(result.status).toBe('upcoming');
+    expect(result.cleanDays).toBe(0);
+    expect(result.daysLeft).toBe(31);
+    expect(result.todayClean).toBeNull();
+    expect(result.days.every((day) => day.state === 'future')).toBe(true);
+  });
+});
+
+describe('isChallengeVisible', () => {
+  it('shows a live challenge and a finished one for a week', () => {
+    expect(CHALLENGE_RESULT_DAYS).toBe(7);
+    expect(isChallengeVisible(makeChallenge(), '2026-12-20')).toBe(true);
+    expect(isChallengeVisible(makeChallenge({ end_date: '2026-12-13' }), '2026-12-20')).toBe(true);
+    expect(isChallengeVisible(makeChallenge({ end_date: '2026-12-12' }), '2026-12-20')).toBe(false);
+  });
+
+  it('hides a challenge the user stopped', () => {
+    expect(isChallengeVisible(makeChallenge({ ended_at: '2026-12-19T09:00:00Z' }), '2026-12-20')).toBe(false);
+  });
+});
+
+describe('formatChallengeDate', () => {
+  it('prints a short local date in the app language', () => {
+    expect(formatChallengeDate('2026-12-14', 'id')).toBe('14 Des 2026');
+    expect(formatChallengeDate('2027-08-01', 'id')).toBe('1 Agu 2027');
+    expect(formatChallengeDate('2027-08-01', 'en')).toBe('1 Aug 2027');
+  });
+
+  it('returns anything that is not a date as it came', () => {
+    expect(formatChallengeDate('', 'id')).toBe('');
+    expect(formatChallengeDate('2026-13-01', 'id')).toBe('2026-13-01');
   });
 });

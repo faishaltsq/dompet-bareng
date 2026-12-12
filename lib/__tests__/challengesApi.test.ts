@@ -71,14 +71,19 @@ vi.mock('../supabase', () => {
 });
 
 import {
+  CHALLENGE_AMOUNT_MAX,
+  CHALLENGE_AMOUNT_MIN,
   CHALLENGE_COLUMNS,
   CHALLENGE_LIST_LIMIT,
   CHALLENGE_SCAN_LIMIT,
+  CHALLENGE_SCAN_MAX_PAGES,
+  CHALLENGE_TITLE_MAX,
   createChallenge,
   deleteChallenge,
   endChallenge,
   listChallenges,
   listExpenseDates,
+  sumExpenses,
   validateChallengeInput,
   type ChallengeInput,
 } from '../challengesApi';
@@ -98,6 +103,9 @@ function row(partial: Record<string, unknown> = {}) {
     end_date: '2027-12-04',
     ended_at: null,
     created_at: '2026-12-07T10:00:00+07:00',
+    title: null,
+    category: null,
+    period: null,
     ...partial,
   };
 }
@@ -127,7 +135,7 @@ describe('CHALLENGE_COLUMNS', () => {
   it('lists every column explicitly, never a wildcard', () => {
     expect(CHALLENGE_COLUMNS).toBe(
       'id, workspace_id, created_by, kind, goal_id, unit_amount, target_count, ' +
-        'start_date, end_date, ended_at, created_at'
+        'start_date, end_date, ended_at, created_at, title, category, period'
     );
     expect(CHALLENGE_COLUMNS).not.toContain('*');
   });
@@ -168,6 +176,52 @@ describe('listChallenges', () => {
     queue('savings_challenges', { data: null, error: { message: 'permission denied' } });
 
     await expect(listChallenges(ws)).rejects.toThrow(/permission denied/);
+  });
+
+  it('keeps the custom columns and drops a kind this app does not know yet', async () => {
+    queue('savings_challenges', {
+      data: [
+        row({
+          id: 'c-save',
+          kind: 'save_regular',
+          title: 'Nabung harian',
+          unit_amount: '20000.00',
+          target_count: '30',
+          period: 'day',
+          start_date: '2026-12-14',
+          end_date: '2027-01-12',
+        }),
+        row({
+          id: 'c-cap',
+          kind: 'spend_cap',
+          title: 'Hemat makan',
+          goal_id: null,
+          unit_amount: '500000.00',
+          category: 'Makan & Minum',
+          period: 'fortnight',
+        }),
+        row({ id: 'c-future', kind: 'round_up' }),
+      ],
+    });
+
+    const challenges = await listChallenges(ws);
+
+    expect(challenges.map((challenge) => challenge.id)).toEqual(['c-save', 'c-cap']);
+    expect(challenges[0]).toMatchObject({
+      kind: 'save_regular',
+      title: 'Nabung harian',
+      unit_amount: 20000,
+      target_count: 30,
+      period: 'day',
+      category: null,
+    });
+    expect(challenges[1]).toMatchObject({
+      kind: 'spend_cap',
+      title: 'Hemat makan',
+      unit_amount: 500000,
+      category: 'Makan & Minum',
+      period: null,
+    });
   });
 });
 
@@ -219,6 +273,99 @@ describe('createChallenge', () => {
       target_count: 8,
       start_date: '2026-12-07',
       end_date: '2026-12-31',
+    });
+  });
+});
+
+describe('createChallenge for custom kinds', () => {
+  it('derives the save_regular end date from the period and trims the title', async () => {
+    queue('savings_challenges', {
+      data: row({ kind: 'save_regular', title: 'Nabung bulanan', period: 'month', target_count: 3 }),
+    });
+
+    await createChallenge(ws, {
+      kind: 'save_regular',
+      title: '  Nabung bulanan  ',
+      goal_id: goalId,
+      unit_amount: 500000,
+      target_count: 3,
+      period: 'month',
+      category: 'Hiburan',
+      start_date: '2027-01-31',
+      end_date: '2099-01-01',
+    });
+
+    expect(insertedPayload()).toEqual({
+      workspace_id: ws,
+      created_by: user,
+      kind: 'save_regular',
+      title: 'Nabung bulanan',
+      goal_id: goalId,
+      unit_amount: 500000,
+      target_count: 3,
+      period: 'month',
+      start_date: '2027-01-31',
+      end_date: '2027-04-29',
+    });
+  });
+
+  it('writes a spending cap without a goal, a count or a period', async () => {
+    queue('savings_challenges', {
+      data: row({ kind: 'spend_cap', goal_id: null, title: 'Hemat makan', category: 'Makan & Minum' }),
+    });
+
+    await createChallenge(ws, {
+      kind: 'spend_cap',
+      title: 'Hemat makan',
+      goal_id: goalId,
+      unit_amount: 500000,
+      target_count: 4,
+      period: 'day',
+      category: 'Makan & Minum',
+      start_date: '2026-12-14',
+      end_date: '2027-01-12',
+    });
+
+    expect(insertedPayload()).toEqual({
+      workspace_id: ws,
+      created_by: user,
+      kind: 'spend_cap',
+      title: 'Hemat makan',
+      goal_id: null,
+      unit_amount: 500000,
+      target_count: null,
+      category: 'Makan & Minum',
+      start_date: '2026-12-14',
+      end_date: '2027-01-12',
+    });
+  });
+
+  it('adds the name and the category to a custom no-spend challenge only when given', async () => {
+    queue('savings_challenges', {
+      data: row({ kind: 'no_spend', goal_id: null, unit_amount: null, target_count: 100 }),
+    });
+
+    await createChallenge(ws, {
+      kind: 'no_spend',
+      title: '100 hari tanpa nonton',
+      target_count: 100,
+      category: 'Hiburan',
+      period: 'week',
+      start_date: '2026-12-14',
+      end_date: '2027-03-23',
+    });
+
+    expect(insertedPayload()).toEqual({
+      workspace_id: ws,
+      created_by: user,
+      kind: 'no_spend',
+      title: '100 hari tanpa nonton',
+      goal_id: null,
+      unit_amount: null,
+      target_count: 100,
+      category: 'Hiburan',
+      start_date: '2026-12-14',
+      end_date: '2027-03-23',
     });
   });
 });
@@ -277,10 +424,50 @@ describe('listExpenseDates', () => {
       method: 'not',
       args: ['category', 'in', '("Tagihan")'],
     });
-    expect(h.calls).toContainEqual({ table: 'transactions', method: 'limit', args: [CHALLENGE_SCAN_LIMIT] });
+    expect(h.calls).toContainEqual({
+      table: 'transactions',
+      method: 'order',
+      args: ['transaction_date', { ascending: false }],
+    });
+    expect(h.calls).toContainEqual({ table: 'transactions', method: 'order', args: ['id', { ascending: true }] });
+    expect(h.calls).toContainEqual({ table: 'transactions', method: 'range', args: [0, CHALLENGE_SCAN_LIMIT - 1] });
     expect(CHALLENGE_SCAN_LIMIT).toBe(1000);
 
     expect(dates).toEqual(['2026-12-02', '2026-12-05']);
+  });
+
+  it('watches one category instead of excluding the bills when given', async () => {
+    queue('transactions', { data: [{ transaction_date: '2026-12-20' }] });
+
+    const dates = await listExpenseDates(ws, '2026-12-14', '2027-03-23', 'Hiburan');
+
+    expect(h.calls).toContainEqual({ table: 'transactions', method: 'eq', args: ['category', 'Hiburan'] });
+    expect(callsOf('not')).toHaveLength(0);
+    expect(dates).toEqual(['2026-12-20']);
+  });
+
+  it('keeps reading pages until one comes back short', async () => {
+    const fullPage = Array.from({ length: CHALLENGE_SCAN_LIMIT }, (_, index) => ({
+      transaction_date: index < 500 ? '2026-12-20' : '2026-12-19',
+    }));
+    queue('transactions', { data: fullPage }, { data: [{ transaction_date: '2026-01-02' }] });
+
+    const dates = await listExpenseDates(ws, '2026-01-01', '2026-12-31');
+
+    expect(callsOf('range').map((call) => call.args)).toEqual([
+      [0, CHALLENGE_SCAN_LIMIT - 1],
+      [CHALLENGE_SCAN_LIMIT, 2 * CHALLENGE_SCAN_LIMIT - 1],
+    ]);
+    expect(dates).toEqual(['2026-12-20', '2026-12-19', '2026-01-02']);
+  });
+
+  it('stops after the page cap instead of looping forever', async () => {
+    const fullPage = Array.from({ length: CHALLENGE_SCAN_LIMIT }, () => ({ transaction_date: '2026-12-20' }));
+    queue('transactions', ...Array.from({ length: CHALLENGE_SCAN_MAX_PAGES + 3 }, () => ({ data: fullPage })));
+
+    await listExpenseDates(ws, '2026-01-01', '2026-12-31');
+
+    expect(callsOf('range')).toHaveLength(CHALLENGE_SCAN_MAX_PAGES);
   });
 
   it('builds the exclusion list from the shared constant', () => {
@@ -291,6 +478,47 @@ describe('listExpenseDates', () => {
     queue('transactions', { data: null, error: { message: 'permission denied' } });
 
     await expect(listExpenseDates(ws, '2026-12-01', '2026-12-31')).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('sumExpenses', () => {
+  it('adds up every expense of the window, page by page, as numbers', async () => {
+    const fullPage = Array.from({ length: CHALLENGE_SCAN_LIMIT }, () => ({ amount: '1000.00' }));
+    queue('transactions', { data: fullPage }, { data: [{ amount: '150000.00' }, { amount: 2500 }] });
+
+    const total = await sumExpenses(ws, '2026-12-14', '2027-01-12', 'Makan & Minum');
+
+    expect(callsOf('select')[0].args).toEqual(['amount']);
+    expect(h.calls).toContainEqual({ table: 'transactions', method: 'eq', args: ['type', 'expense'] });
+    expect(h.calls).toContainEqual({ table: 'transactions', method: 'eq', args: ['category', 'Makan & Minum'] });
+    expect(h.calls).toContainEqual({
+      table: 'transactions',
+      method: 'gte',
+      args: ['transaction_date', '2026-12-14'],
+    });
+    expect(h.calls).toContainEqual({
+      table: 'transactions',
+      method: 'lte',
+      args: ['transaction_date', '2027-01-12'],
+    });
+    expect(total).toBe(CHALLENGE_SCAN_LIMIT * 1000 + 152500);
+  });
+
+  it('excludes the bills when no category is given', async () => {
+    queue('transactions', { data: [{ amount: '40000.00' }] });
+
+    expect(await sumExpenses(ws, '2026-12-14', '2027-01-12')).toBe(40000);
+    expect(h.calls).toContainEqual({
+      table: 'transactions',
+      method: 'not',
+      args: ['category', 'in', '("Tagihan")'],
+    });
+  });
+
+  it('surfaces a query error', async () => {
+    queue('transactions', { data: null, error: { message: 'permission denied' } });
+
+    await expect(sumExpenses(ws, '2026-12-14', '2027-01-12')).rejects.toThrow(/permission denied/);
   });
 });
 
@@ -379,12 +607,12 @@ describe('validateChallengeInput', () => {
     });
   });
 
-  it('rejects a no-spend target outside 1..31', () => {
+  it('rejects a no-spend target outside 1..366 or longer than its window', () => {
     expect(validateChallengeInput({ ...noSpend, target_count: 0 })).toEqual({
       ok: false,
       errorKey: 'challengeErrTargetRange',
     });
-    expect(validateChallengeInput({ ...noSpend, target_count: 32 })).toEqual({
+    expect(validateChallengeInput({ ...noSpend, target_count: 367 })).toEqual({
       ok: false,
       errorKey: 'challengeErrTargetRange',
     });
@@ -392,10 +620,18 @@ describe('validateChallengeInput', () => {
       ok: false,
       errorKey: 'challengeErrTargetRange',
     });
+    // 7..31 Dec is 25 days: a 26-day target can never be reached.
+    expect(validateChallengeInput({ ...noSpend, target_count: 26 })).toEqual({
+      ok: false,
+      errorKey: 'challengeErrTargetRange',
+    });
+    expect(validateChallengeInput({ ...noSpend, target_count: 25 })).toEqual({ ok: true });
   });
 
-  it('rejects a no-spend window longer than 30 days', () => {
-    expect(validateChallengeInput({ ...noSpend, end_date: '2027-01-20' })).toEqual({
+  it('accepts a no-spend window up to a year and rejects a longer one', () => {
+    expect(validateChallengeInput({ ...noSpend, end_date: '2027-01-20' })).toEqual({ ok: true });
+    expect(validateChallengeInput({ ...noSpend, end_date: '2027-12-07' })).toEqual({ ok: true });
+    expect(validateChallengeInput({ ...noSpend, end_date: '2027-12-08' })).toEqual({
       ok: false,
       errorKey: 'challengeErrRangeTooLong',
     });
@@ -416,5 +652,103 @@ describe('validateChallengeInput', () => {
     const bogus = { ...weekly52, kind: 'monthly' } as unknown as ChallengeInput;
 
     expect(validateChallengeInput(bogus)).toEqual({ ok: false, errorKey: 'challengeErrTargetRange' });
+  });
+
+  const saveRegular: ChallengeInput = {
+    kind: 'save_regular',
+    title: 'Nabung harian',
+    goal_id: goalId,
+    unit_amount: 20000,
+    target_count: 30,
+    period: 'day',
+    start_date: '2026-12-14',
+    end_date: '2027-01-12',
+  };
+
+  const spendCap: ChallengeInput = {
+    kind: 'spend_cap',
+    title: 'Hemat makan',
+    unit_amount: 500000,
+    category: 'Makan & Minum',
+    start_date: '2026-12-14',
+    end_date: '2027-01-12',
+  };
+
+  it('accepts both custom kinds', () => {
+    expect(validateChallengeInput(saveRegular)).toEqual({ ok: true });
+    expect(validateChallengeInput(spendCap)).toEqual({ ok: true });
+    expect(validateChallengeInput({ ...spendCap, category: null })).toEqual({ ok: true });
+  });
+
+  it('wants a trimmed name of 1..40 characters when one is given', () => {
+    expect(CHALLENGE_TITLE_MAX).toBe(40);
+    const bad = { ok: false, errorKey: 'challengeErrTitle' };
+    expect(validateChallengeInput({ ...spendCap, title: '   ' })).toEqual(bad);
+    expect(validateChallengeInput({ ...spendCap, title: 'a'.repeat(41) })).toEqual(bad);
+    expect(validateChallengeInput({ ...spendCap, title: '  Hemat  ' })).toEqual({ ok: true });
+    expect(validateChallengeInput({ ...noSpend, title: '' })).toEqual(bad);
+  });
+
+  it('only accepts an expense category the app knows', () => {
+    const bad = { ok: false, errorKey: 'challengeErrCategory' };
+    expect(validateChallengeInput({ ...spendCap, category: 'Gaji' })).toEqual(bad);
+    expect(validateChallengeInput({ ...noSpend, category: 'Kopi' })).toEqual(bad);
+    expect(validateChallengeInput({ ...noSpend, category: 'Hiburan' })).toEqual({ ok: true });
+  });
+
+  it('requires a goal, a known period and an amount in range for regular saving', () => {
+    expect(CHALLENGE_AMOUNT_MIN).toBe(1000);
+    expect(CHALLENGE_AMOUNT_MAX).toBe(1_000_000_000);
+    expect(validateChallengeInput({ ...saveRegular, goal_id: null })).toEqual({
+      ok: false,
+      errorKey: 'challengeErrGoalRequired',
+    });
+    for (const unit of [999, 1_000_000_001, null]) {
+      expect(validateChallengeInput({ ...saveRegular, unit_amount: unit })).toEqual({
+        ok: false,
+        errorKey: 'challengeErrAmountRange',
+      });
+    }
+    const badPeriod = { ...saveRegular, period: 'year' } as unknown as ChallengeInput;
+    expect(validateChallengeInput(badPeriod)).toEqual({ ok: false, errorKey: 'challengeErrCountRange' });
+  });
+
+  it('keeps a regular-saving run inside one year', () => {
+    const bad = { ok: false, errorKey: 'challengeErrCountRange' };
+    for (const count of [0, 367, 1.5, null]) {
+      expect(validateChallengeInput({ ...saveRegular, target_count: count })).toEqual(bad);
+    }
+    expect(validateChallengeInput({ ...saveRegular, target_count: 366, end_date: '2027-12-14' })).toEqual({
+      ok: true,
+    });
+    expect(validateChallengeInput({ ...saveRegular, period: 'week', target_count: 52, end_date: '2027-12-12' })).toEqual({
+      ok: true,
+    });
+    expect(validateChallengeInput({ ...saveRegular, period: 'week', target_count: 53, end_date: '2027-12-19' })).toEqual(
+      bad
+    );
+    expect(validateChallengeInput({ ...saveRegular, period: 'month', target_count: 12, end_date: '2027-12-13' })).toEqual({
+      ok: true,
+    });
+    expect(validateChallengeInput({ ...saveRegular, period: 'month', target_count: 13, end_date: '2028-01-13' })).toEqual(
+      bad
+    );
+  });
+
+  it('caps a spending challenge between Rp 1.000 and Rp 1 miliar over at most a year', () => {
+    for (const cap of [999, 1_000_000_001, null]) {
+      expect(validateChallengeInput({ ...spendCap, unit_amount: cap })).toEqual({
+        ok: false,
+        errorKey: 'challengeErrAmountRange',
+      });
+    }
+    expect(validateChallengeInput({ ...spendCap, end_date: '2027-12-15' })).toEqual({
+      ok: false,
+      errorKey: 'challengeErrRangeTooLong',
+    });
+    expect(validateChallengeInput({ ...spendCap, target_count: 3 })).toEqual({
+      ok: false,
+      errorKey: 'challengeErrTargetRange',
+    });
   });
 });

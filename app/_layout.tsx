@@ -160,6 +160,7 @@ function RootLayoutNav() {
         <Stack.Screen name="transaction/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="goal/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="goal-form" options={{ headerShown: false, presentation: 'modal' }} />
+        <Stack.Screen name="challenge-form" options={{ headerShown: false, presentation: 'modal' }} />
         <Stack.Screen name="modal" options={{ headerShown: false, presentation: 'modal' }} />
         <Stack.Screen name="privacy" options={{ title: 'Kebijakan Privasi' }} />
         <Stack.Screen name="terms" options={{ title: 'Ketentuan Layanan' }} />

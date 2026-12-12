@@ -25,7 +25,7 @@ export default function DesktopSidebar() {
 
   const isHomeActive = pathname === '/' || pathname === '/(tabs)' || pathname === '/(tabs)/index';
   const isStatsActive = pathname.includes('statistics');
-  const isGoalsActive = pathname.includes('goal');
+  const isGoalsActive = pathname.includes('goal') || pathname.includes('challenge');
   const isSettingsActive = pathname.includes('two');
 
   interface NavItemData {

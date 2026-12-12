@@ -35,7 +35,7 @@ import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, formatCurrencyInput, parseCurren
 import { Colors, Shadows, Radius } from '@/constants/theme';
 import { useGoals } from '@/hooks/useGoals';
 import { addContribution } from '@/lib/goalsApi';
-import { computeSetAside } from '@/lib/goals';
+import { resolveSetAsideAmount } from '@/lib/goals';
 import { saveIncomeWithSetAside } from '@/lib/setAside';
 import ReceiptReviewModal from '@/components/ReceiptReviewModal';
 import KeyboardAwareScrollView from '@/components/KeyboardAwareScrollView';
@@ -271,6 +271,12 @@ export default function AddTransactionModal() {
       showAlert(t('alertAttention'), t('alertAmountInvalid'));
       return;
     }
+    // A typed set-aside the user can't have meant (under Rp 1.000 or more than the
+    // income) stops here, before anything is saved, instead of silently not moving.
+    if (!isExpense && setAside?.percent === 'custom' && resolveSetAsideAmount(num, setAside) <= 0) {
+      showAlert(t('alertAttention'), t('setAsideCustomInvalid'));
+      return;
+    }
     setSubmitting(true);
 
     let imageUrl: string | null = null;
@@ -339,7 +345,7 @@ export default function AddTransactionModal() {
     // A set-aside needs the income to exist before money moves into the goal, so the
     // two writes go through the ordered helper. Without one, the previous optimistic
     // fire-and-forget path is unchanged.
-    const setAsideAmount = !isExpense && setAside ? computeSetAside(num, setAside.percent) : 0;
+    const setAsideAmount = !isExpense && setAside ? resolveSetAsideAmount(num, setAside) : 0;
     if (!isExpense && setAside && setAsideAmount > 0) {
       const goalId = setAside.goalId;
       const note = t('setAsideNote').replace('{category}', category);

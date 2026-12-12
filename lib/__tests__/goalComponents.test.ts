@@ -79,6 +79,9 @@ vi.mock('@/context/LanguageContext', () => ({
         setAsideTitle: 'Sisihkan ke target',
         setAsideNone: 'Tidak',
         setAsideHint: '{amount} masuk ke {goal}',
+        setAsideOther: 'Lainnya',
+        setAsideCustomLabel: 'Nominal yang disisihkan',
+        setAsideCustomInvalid: 'Nominal sisihkan harus antara Rp 1.000 dan jumlah pemasukan.',
       };
       return templates[key] ?? key;
     },
@@ -536,6 +539,93 @@ describe('SetAsidePicker', () => {
     expect(findChip(renderer, '20%').props.disabled).toBe(false);
     expect(findChip(renderer, 'Tidak').props.disabled).toBeFalsy();
   });
+
+  const twoGoals = () => [
+    makeGoal({ id: 'goal-1', title: 'Dana Darurat' }),
+    makeGoal({ id: 'goal-2', title: 'Liburan' }),
+  ];
+
+  async function renderPicker(props: Partial<React.ComponentProps<typeof SetAsidePicker>>) {
+    let renderer: any;
+    await act(async () => {
+      renderer = create(
+        React.createElement(SetAsidePicker, {
+          income: 5_000_000,
+          goals: twoGoals(),
+          value: null,
+          onChange: vi.fn(),
+          ...props,
+        })
+      );
+    });
+    return renderer;
+  }
+
+  it('offers a typed amount next to the percentages', async () => {
+    const onChange = vi.fn();
+    const renderer = await renderPicker({ onChange });
+
+    await act(async () => {
+      findChip(renderer, 'Lainnya').props.onPress();
+    });
+
+    expect(onChange).toHaveBeenCalledWith({ goalId: 'goal-1', percent: 'custom', customAmount: 0 });
+  });
+
+  it('reports the typed amount as a number and says where it lands', async () => {
+    const onChange = vi.fn();
+    const renderer = await renderPicker({
+      onChange,
+      value: { goalId: 'goal-1', percent: 'custom', customAmount: 250_000 },
+    });
+
+    const input = findChip(renderer, 'Nominal yang disisihkan');
+    expect(input.props.value).toBe('250.000');
+    expect(JSON.stringify(renderer.toJSON())).toContain('Rp 250.000 masuk ke Dana Darurat');
+
+    await act(async () => {
+      input.props.onChangeText('300.0000');
+    });
+    expect(onChange).toHaveBeenCalledWith({ goalId: 'goal-1', percent: 'custom', customAmount: 3_000_000 });
+  });
+
+  it('keeps the typed amount when the goal changes', async () => {
+    const onChange = vi.fn();
+    const renderer = await renderPicker({
+      onChange,
+      value: { goalId: 'goal-1', percent: 'custom', customAmount: 250_000 },
+    });
+
+    await act(async () => {
+      findChip(renderer, 'goalChip-goal-2').props.onPress();
+    });
+    expect(onChange).toHaveBeenCalledWith({ goalId: 'goal-2', percent: 'custom', customAmount: 250_000 });
+  });
+
+  it('warns instead of promising a deposit when the typed amount is over the income', async () => {
+    const renderer = await renderPicker({
+      value: { goalId: 'goal-1', percent: 'custom', customAmount: 6_000_000 },
+    });
+
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain('Nominal sisihkan harus antara Rp 1.000 dan jumlah pemasukan.');
+    expect(json).not.toContain('masuk ke');
+  });
+});
+
+describe('income modal set-aside', () => {
+  const modal = read('app/modal.tsx');
+
+  it('moves the resolved amount, typed or percentage, into the goal', () => {
+    expect(modal).toContain('resolveSetAsideAmount(num, setAside)');
+    expect(modal).not.toContain('computeSetAside(num');
+  });
+
+  it('stops before saving anything when a typed amount is out of range', () => {
+    const guard = modal.indexOf("t('setAsideCustomInvalid')");
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(modal.indexOf('setSubmitting(true)'));
+  });
 });
 
 describe('goal copy', () => {
@@ -579,6 +669,9 @@ describe('goal copy', () => {
     'setAsideHint',
     'setAsideNote',
     'setAsideFailed',
+    'setAsideOther',
+    'setAsideCustomLabel',
+    'setAsideCustomInvalid',
   ];
 
   it('defines every goal copy key in both languages', () => {
