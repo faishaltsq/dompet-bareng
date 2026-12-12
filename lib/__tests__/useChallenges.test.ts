@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHookProbe } from '../../test/inviteRenderHarness';
 
 const ws = '10000000-0000-4000-8000-000000000001';
@@ -7,6 +7,8 @@ const user = '20000000-0000-4000-8000-000000000002';
 const goalId = '30000000-0000-4000-8000-000000000003';
 const weeklyId = '50000000-0000-4000-8000-000000000005';
 const noSpendId = '60000000-0000-4000-8000-000000000006';
+const saveId = '70000000-0000-4000-8000-000000000007';
+const capId = '80000000-0000-4000-8000-000000000008';
 
 // Today is a Sunday in the week that started Monday 2026-12-14. Fixed here so
 // the 26-week window and the week maths never depend on the clock.
@@ -18,11 +20,13 @@ const h = vi.hoisted(() => ({
   listDepositDates: vi.fn(),
   listContributionLedger: vi.fn(),
   listExpenseDates: vi.fn(),
+  sumExpenses: vi.fn(),
 }));
 
 vi.mock('../challengesApi', () => ({
   listChallenges: h.listChallenges,
   listExpenseDates: h.listExpenseDates,
+  sumExpenses: h.sumExpenses,
 }));
 
 vi.mock('../goalsApi', () => ({
@@ -51,6 +55,9 @@ function challengeRow(partial: Partial<Challenge> = {}): Challenge {
     end_date: '2027-12-04',
     ended_at: null,
     created_at: '2026-12-07T10:00:00+07:00',
+    title: null,
+    category: null,
+    period: null,
     ...partial,
   };
 }
@@ -71,6 +78,11 @@ beforeEach(() => {
   h.listDepositDates.mockReset().mockResolvedValue([]);
   h.listContributionLedger.mockReset().mockResolvedValue([]);
   h.listExpenseDates.mockReset().mockResolvedValue([]);
+  h.sumExpenses.mockReset().mockResolvedValue(0);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('useChallenges', () => {
@@ -122,7 +134,7 @@ describe('useChallenges', () => {
     const probe = await renderHookProbe(() => useChallenges(ws));
     await settle();
 
-    expect(h.listExpenseDates).toHaveBeenCalledWith(ws, '2026-12-07', '2026-12-31');
+    expect(h.listExpenseDates).toHaveBeenCalledWith(ws, '2026-12-07', '2026-12-31', null);
     expect(h.listContributionLedger).not.toHaveBeenCalled();
 
     const progress = probe.read().noSpendById[noSpendId];
@@ -192,12 +204,128 @@ describe('useChallenges', () => {
       streak: { current: 0, best: 0, thisWeekDone: false, state: 'none', lastWeeks: Array(8).fill(false) },
       weekly52ById: {},
       noSpendById: {},
+      saveRegularById: {},
+      spendCapById: {},
       loading: false,
       error: null,
       refresh: expect.any(Function),
     });
     expect(h.listChallenges).not.toHaveBeenCalled();
     expect(h.listDepositDates).not.toHaveBeenCalled();
+    await probe.unmount();
+  });
+
+  it('counts a regular-saving run on local days, from its first day to its last', async () => {
+    vi.stubEnv('TZ', 'Asia/Jakarta');
+    h.listChallenges.mockResolvedValue([
+      challengeRow({
+        id: saveId,
+        kind: 'save_regular',
+        title: 'Nabung harian',
+        unit_amount: 20000,
+        target_count: 30,
+        period: 'day',
+        start_date: '2026-12-14',
+        end_date: '2027-01-12',
+      }),
+    ]);
+    h.listContributionLedger.mockResolvedValue([
+      { user_id: user, amount: 50000, kind: 'deposit', created_at: '2026-12-13T14:00:00Z' }, // 21:00 WIB, the day before
+      { user_id: user, amount: 20000, kind: 'deposit', created_at: '2026-12-13T23:30:00Z' }, // 06:30 WIB on day one
+      { user_id: user, amount: 100000, kind: 'deposit', created_at: '2026-12-18T05:00:00Z' },
+      { user_id: user, amount: 20000, kind: 'withdraw', created_at: '2026-12-19T05:00:00Z' },
+    ]);
+
+    const probe = await renderHookProbe(() => useChallenges(ws));
+    await settle();
+
+    // A day early: the UTC instant of an early-morning WIB deposit is the previous date.
+    expect(h.listContributionLedger).toHaveBeenCalledWith(goalId, '2026-12-13');
+
+    const progress = probe.read().saveRegularById[saveId];
+    expect(progress.savedSoFar).toBe(100000);
+    expect(progress.periodNumber).toBe(7); // 14..20 Dec
+    expect(progress.status).toBe('behind');
+    expect(progress.amountToCatchUp).toBe(40000);
+    await probe.unmount();
+  });
+
+  it('shows the result of a run that ended this week and ignores deposits after its last day', async () => {
+    vi.stubEnv('TZ', 'Asia/Jakarta');
+    h.listChallenges.mockResolvedValue([
+      challengeRow({
+        id: saveId,
+        kind: 'save_regular',
+        title: 'Sepuluh hari',
+        unit_amount: 20000,
+        target_count: 10,
+        period: 'day',
+        start_date: '2026-12-06',
+        end_date: '2026-12-15',
+      }),
+    ]);
+    h.listContributionLedger.mockResolvedValue([
+      { user_id: user, amount: 100000, kind: 'deposit', created_at: '2026-12-10T05:00:00Z' },
+      { user_id: user, amount: 100000, kind: 'deposit', created_at: '2026-12-18T05:00:00Z' },
+    ]);
+
+    const probe = await renderHookProbe(() => useChallenges(ws));
+    await settle();
+
+    const progress = probe.read().saveRegularById[saveId];
+    expect(progress.savedSoFar).toBe(100000);
+    expect(progress.status).toBe('failed');
+    await probe.unmount();
+  });
+
+  it('sums the watched category for a spending cap', async () => {
+    h.listChallenges.mockResolvedValue([
+      challengeRow({
+        id: capId,
+        kind: 'spend_cap',
+        title: 'Hemat makan',
+        goal_id: null,
+        unit_amount: 500000,
+        category: 'Makan & Minum',
+        start_date: '2026-12-14',
+        end_date: '2027-01-12',
+      }),
+    ]);
+    h.sumExpenses.mockResolvedValue(200000);
+
+    const probe = await renderHookProbe(() => useChallenges(ws));
+    await settle();
+
+    expect(h.sumExpenses).toHaveBeenCalledWith(ws, '2026-12-14', '2027-01-12', 'Makan & Minum');
+    expect(h.listContributionLedger).not.toHaveBeenCalled();
+
+    const progress = probe.read().spendCapById[capId];
+    expect(progress.remaining).toBe(300000);
+    expect(progress.daysLeft).toBe(24); // 20 Dec .. 12 Jan
+    expect(progress.status).toBe('on_track');
+    await probe.unmount();
+  });
+
+  it('passes the watched category to a custom no-spend scan', async () => {
+    h.listChallenges.mockResolvedValue([
+      challengeRow({
+        id: noSpendId,
+        kind: 'no_spend',
+        title: 'Puasa nonton',
+        goal_id: null,
+        unit_amount: null,
+        target_count: 10,
+        category: 'Hiburan',
+        start_date: '2026-12-14',
+        end_date: '2027-01-12',
+      }),
+    ]);
+
+    const probe = await renderHookProbe(() => useChallenges(ws));
+    await settle();
+
+    expect(h.listExpenseDates).toHaveBeenCalledWith(ws, '2026-12-14', '2027-01-12', 'Hiburan');
+    expect(probe.read().noSpendById[noSpendId].cleanDays).toBe(6); // 14..19 Dec
     await probe.unmount();
   });
 

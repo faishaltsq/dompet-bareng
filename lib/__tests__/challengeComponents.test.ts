@@ -50,6 +50,23 @@ const copy = vi.hoisted(() => {
     streakOtterAtRisk: 'Belum setor minggu ini, streak-mu terancam!',
     streakOtterBroken: 'Streak-nya putus… mulai lagi yuk',
     goalNew: 'Target Baru',
+    challengeSaveRegularTitle: 'Nabung Rutin',
+    challengeSpendCapTitle: 'Batas Belanja',
+    challengePeriodDay: 'Hari',
+    challengePeriodWeek: 'Minggu',
+    challengePeriodMonth: 'Bulan',
+    challengePeriodProgress: '{label} {n}/{total}',
+    challengeSavedOf: '{saved} dari {total}',
+    challengeSpentOf: '{spent} dari {cap}',
+    challengeCapLeft: 'Sisa {amount} · ± {daily}/hari',
+    challengeCapOver: 'Lewat batas {amount}',
+    challengeStartsOn: 'Mulai {date}',
+    challengeCategoryAll: 'Semua (kecuali tagihan)',
+    challengeCustomOption: 'Lainnya',
+    challengeUnitCustomLabel: 'Nominal minggu ke-1',
+    challengeTargetCustomLabel: 'Jumlah hari (maks 30)',
+    challengeCustomCta: 'Bikin tantangan sendiri',
+    challengeCustomCtaDesc: 'Nama, aturan, nominal, dan tanggalnya kamu yang tentukan.',
   };
   return { templates };
 });
@@ -125,10 +142,13 @@ import ContributeSheet from '../../components/ContributeSheet';
 import { showConfirm } from '../confirm';
 import {
   computeNoSpend,
+  computeSaveRegular,
   computeSavingStreak,
+  computeSpendCap,
   computeWeekly52,
   type Challenge,
 } from '../challenges';
+import { Colors } from '../../constants/theme';
 import { daysBetween, localToday, type Goal } from '../goals';
 
 function pad2(value: number): string {
@@ -181,6 +201,9 @@ function makeChallenge(partial: Partial<Challenge> = {}): Challenge {
     end_date: '2027-11-29',
     ended_at: null,
     created_at: '2026-12-01T01:00:00+07:00',
+    title: null,
+    category: null,
+    period: null,
     ...partial,
   };
 }
@@ -313,6 +336,159 @@ describe('ChallengeCard', () => {
     expect(renderer.root.findByType('OtterMascot').props.variant).toBe('rich');
   });
 
+  const saveChallenge = (partial: Partial<Challenge> = {}) =>
+    makeChallenge({
+      id: 'challenge-save',
+      kind: 'save_regular',
+      title: 'Nabung harian',
+      unit_amount: 20000,
+      target_count: 30,
+      period: 'day',
+      start_date: '2026-12-14',
+      end_date: '2027-01-12',
+      ...partial,
+    });
+
+  const capChallenge = (partial: Partial<Challenge> = {}) =>
+    makeChallenge({
+      id: 'challenge-cap',
+      kind: 'spend_cap',
+      title: 'Hemat makan',
+      goal_id: null,
+      unit_amount: 500000,
+      category: 'Makan & Minum',
+      start_date: '2026-12-14',
+      end_date: '2027-01-12',
+      ...partial,
+    });
+
+  const buttonLabelled = (renderer: any, label: string) =>
+    renderer.root.findAll(
+      (node: any) => node.props?.accessibilityLabel === label && node.props?.accessibilityRole === 'button'
+    )[0];
+
+  it('shows a regular-saving run under its own name and asks for the catch-up', async () => {
+    const challenge = saveChallenge();
+    const saveRegular = computeSaveRegular(challenge, 100000, today);
+    expect(saveRegular.status).toBe('behind');
+
+    const goal = makeGoal();
+    const onDeposit = vi.fn();
+    const renderer = await renderCard({ challenge, goal, saveRegular, onDeposit, onEnd: vi.fn() });
+
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain('Nabung harian');
+    expect(json).toContain('Dana Darurat');
+    expect(json).toContain('Hari 7/30');
+    expect(json).toContain('Rp 100.000 dari Rp 600.000');
+    expect(renderer.root.findByType('OtterMascot').props.variant).toBe('reminder');
+
+    const button = buttonLabelled(renderer, 'Setor Rp 40.000');
+    expect(button).toBeDefined();
+    await act(async () => {
+      button.props.onPress();
+    });
+    expect(onDeposit).toHaveBeenCalledWith(goal, 40000);
+  });
+
+  it('never asks for more than what is left of a regular-saving run', async () => {
+    const challenge = saveChallenge();
+    const saveRegular = computeSaveRegular(challenge, 590000, '2027-01-11');
+    expect(saveRegular.status).toBe('on_track');
+
+    const renderer = await renderCard({
+      challenge,
+      goal: makeGoal(),
+      saveRegular,
+      onDeposit: vi.fn(),
+      onEnd: vi.fn(),
+    });
+
+    expect(buttonLabelled(renderer, 'Setor Rp 10.000')).toBeDefined();
+    expect(buttonLabelled(renderer, 'Setor Rp 20.000')).toBeUndefined();
+  });
+
+  it('waits for the first day of a run that has not started, without a deposit button', async () => {
+    const challenge = saveChallenge({ start_date: '2026-12-24', end_date: '2027-01-22' });
+    const saveRegular = computeSaveRegular(challenge, 0, today);
+    expect(saveRegular.status).toBe('upcoming');
+
+    const renderer = await renderCard({
+      challenge,
+      goal: makeGoal(),
+      saveRegular,
+      onDeposit: vi.fn(),
+      onEnd: vi.fn(),
+    });
+
+    expect(JSON.stringify(renderer.toJSON())).toContain('Mulai 24 Des 2026');
+    expect(renderer.root.findByType('OtterMascot').props.variant).toBe('sleeping');
+    expect(
+      renderer.root.findAll((node: any) => String(node.props?.accessibilityLabel ?? '').startsWith('Setor'))
+    ).toHaveLength(0);
+  });
+
+  it('turns the cap bar amber near the limit and spells out the daily allowance', async () => {
+    const challenge = capChallenge();
+    const spendCap = computeSpendCap(challenge, 420000, today);
+    expect(spendCap.status).toBe('on_track');
+
+    const renderer = await renderCard({ challenge, spendCap, onEnd: vi.fn() });
+
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain('Hemat makan');
+    expect(json).toContain('Makan & Minum');
+    expect(json).toContain('Rp 420.000 dari Rp 500.000');
+    expect(json).toContain('Sisa Rp 80.000 · ± Rp 3.300/hari');
+
+    const bar = renderer.root.findByType('AnimatedProgressBar');
+    expect(bar.props.color).toBe(Colors.warning);
+    expect(bar.props.progress).toBe(84);
+    expect(renderer.root.findByType('OtterMascot').props.variant).toBe('panic');
+    expect(
+      renderer.root.findAll((node: any) => String(node.props?.accessibilityLabel ?? '').startsWith('Setor'))
+    ).toHaveLength(0);
+  });
+
+  it('says how far a spending cap was overshot', async () => {
+    const challenge = capChallenge({ category: null });
+    const spendCap = computeSpendCap(challenge, 520000, today);
+    expect(spendCap.status).toBe('failed');
+
+    const renderer = await renderCard({ challenge, spendCap, onEnd: vi.fn() });
+
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain('Semua (kecuali tagihan)');
+    expect(json).toContain('Lewat batas Rp 20.000');
+    expect(json).toContain('Belum berhasil kali ini, coba lagi yuk');
+    expect(renderer.root.findByType('AnimatedProgressBar').props.color).toBe(Colors.expense);
+    expect(renderer.root.findByType('OtterMascot').props.variant).toBe('crying');
+  });
+
+  it('draws a bar instead of a calendar for a no-spend run longer than a month', async () => {
+    const challenge = makeChallenge({
+      id: 'challenge-long',
+      kind: 'no_spend',
+      title: '100 hari tanpa nonton',
+      goal_id: null,
+      unit_amount: null,
+      target_count: 100,
+      category: 'Hiburan',
+      start_date: '2026-12-14',
+      end_date: '2027-03-23',
+    });
+    const noSpend = computeNoSpend(challenge, [], today);
+
+    const renderer = await renderCard({ challenge, noSpend, onEnd: vi.fn() });
+
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain('100 hari tanpa nonton');
+    expect(json).toContain('Hiburan');
+    expect(json).toContain('6/100 hari');
+    expect(renderer.root.findAll((node: any) => String(node.props?.testID ?? '').startsWith('no-spend-'))).toHaveLength(0);
+    expect(renderer.root.findByType('AnimatedProgressBar').props.progress).toBe(6);
+  });
+
   it('hands the stop action to the caller without confirming on its own', async () => {
     const challenge = makeChallenge();
     const onEnd = vi.fn();
@@ -430,6 +606,112 @@ describe('ChallengeStartSheet', () => {
     });
   });
 
+  const typeInto = async (renderer: any, label: string, text: string) => {
+    const input = findLabel(renderer, label);
+    expect(input).toBeDefined();
+    await act(async () => {
+      input.props.onChangeText(text);
+    });
+    return findLabel(renderer, label);
+  };
+
+  it('lets the user type their own week-1 amount', async () => {
+    h.createChallenge.mockResolvedValue(makeChallenge());
+    const { renderer } = await renderSheet();
+
+    await act(async () => {
+      findLabel(renderer, 'challengeUnit-custom').props.onPress();
+    });
+    const input = await typeInto(renderer, 'Nominal minggu ke-1', '25000');
+    expect(input.props.value).toBe('25.000');
+    expect(JSON.stringify(renderer.toJSON())).toContain('Total 52 minggu: Rp 34.450.000');
+
+    await act(async () => {
+      await renderer.root.findByType('ClayButton').props.onPress();
+    });
+
+    expect(h.createChallenge).toHaveBeenCalledWith(
+      'ws-1',
+      expect.objectContaining({ kind: 'weekly_52', goal_id: 'goal-1', unit_amount: 25000 })
+    );
+  });
+
+  it('keeps a typed week-1 amount inside Rp 1.000..10 juta without writing', async () => {
+    const { renderer, onClose } = await renderSheet();
+
+    await act(async () => {
+      findLabel(renderer, 'challengeUnit-custom').props.onPress();
+    });
+    await typeInto(renderer, 'Nominal minggu ke-1', '500');
+    await act(async () => {
+      await renderer.root.findByType('ClayButton').props.onPress();
+    });
+
+    expect(JSON.stringify(renderer.toJSON())).toContain('challengeErrUnitRange');
+    expect(h.createChallenge).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('lets the user type their own no-spend target', async () => {
+    h.createChallenge.mockResolvedValue(makeChallenge({ kind: 'no_spend', target_count: 20 }));
+    const { renderer } = await renderSheet();
+
+    await act(async () => {
+      findLabel(renderer, 'Hari Tanpa Jajan').props.onPress();
+    });
+    await act(async () => {
+      findLabel(renderer, 'challengeTarget-custom').props.onPress();
+    });
+    const input = await typeInto(renderer, 'Jumlah hari (maks 30)', '2a0');
+    expect(input.props.value).toBe('20');
+    await act(async () => {
+      await renderer.root.findByType('ClayButton').props.onPress();
+    });
+
+    const today = localToday();
+    const monthEnd = lastDayOfMonth(today);
+    const expectedEnd = daysBetween(today, monthEnd) + 1 >= 20 ? monthEnd : shiftDays(today, 29);
+    expect(h.createChallenge).toHaveBeenCalledWith('ws-1', {
+      kind: 'no_spend',
+      goal_id: null,
+      unit_amount: null,
+      target_count: 20,
+      start_date: today,
+      end_date: expectedEnd,
+    });
+  });
+
+  it('rejects a typed no-spend target the 30-day window cannot hold', async () => {
+    const { renderer } = await renderSheet();
+
+    await act(async () => {
+      findLabel(renderer, 'Hari Tanpa Jajan').props.onPress();
+    });
+    await act(async () => {
+      findLabel(renderer, 'challengeTarget-custom').props.onPress();
+    });
+    await typeInto(renderer, 'Jumlah hari (maks 30)', '45');
+    await act(async () => {
+      await renderer.root.findByType('ClayButton').props.onPress();
+    });
+
+    expect(JSON.stringify(renderer.toJSON())).toContain('challengeErrTargetRange');
+    expect(h.createChallenge).not.toHaveBeenCalled();
+  });
+
+  it('opens the custom challenge form, even when there is no goal yet', async () => {
+    const { renderer, onClose } = await renderSheet({ goals: [] });
+
+    const cta = findLabel(renderer, 'Bikin tantangan sendiri');
+    expect(cta).toBeDefined();
+    await act(async () => {
+      cta.props.onPress();
+    });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(h.push).toHaveBeenCalledWith({ pathname: '/challenge-form' });
+  });
+
   it('surfaces an i18n error key and keeps the sheet open when the write fails', async () => {
     h.createChallenge.mockRejectedValueOnce(new Error('challengeErrUnitRange'));
     const { renderer, onClose, onCreated } = await renderSheet();
@@ -542,7 +824,9 @@ describe('challenge layout guards', () => {
   it('wires the streak and the challenge cards into the goals tab, above the segments', () => {
     expect(goalsSrc).toContain('useChallenges');
     expect(goalsSrc).toContain('goalsVersion');
-    expect(goalsSrc).toContain('isChallengeActive');
+    expect(goalsSrc).toContain('isChallengeVisible');
+    expect(goalsSrc).toContain('saveRegularById');
+    expect(goalsSrc).toContain('spendCapById');
     expect(goalsSrc).toContain('initialAmount');
 
     const streakAt = goalsSrc.indexOf('<SavingStreakCard');
@@ -595,6 +879,28 @@ describe('challenge copy', () => {
     'streakOtterActive',
     'streakOtterAtRisk',
     'streakOtterBroken',
+    'challengeSaveRegularTitle',
+    'challengeSpendCapTitle',
+    'challengePeriodDay',
+    'challengePeriodWeek',
+    'challengePeriodMonth',
+    'challengePeriodProgress',
+    'challengeSavedOf',
+    'challengeSpentOf',
+    'challengeCapLeft',
+    'challengeCapOver',
+    'challengeStartsOn',
+    'challengeCategoryAll',
+    'challengeCustomOption',
+    'challengeUnitCustomLabel',
+    'challengeTargetCustomLabel',
+    'challengeCustomCta',
+    'challengeCustomCtaDesc',
+    'challengeFormTitle',
+    'challengeErrTitle',
+    'challengeErrAmountRange',
+    'challengeErrCountRange',
+    'challengeErrCategory',
   ];
 
   it('defines every challenge and streak key in both languages', () => {

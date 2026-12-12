@@ -8,6 +8,8 @@ import {
   topSaverThisMonth,
   toLocalDateString,
   computeSetAside,
+  resolveSetAsideAmount,
+  SET_ASIDE_MIN,
   SET_ASIDE_PERCENTS,
   type Goal,
   type GoalSummary,
@@ -423,5 +425,30 @@ describe('computeSetAside', () => {
   it('treats an empty or invalid income as zero', () => {
     expect(computeSetAside(0, 20)).toBe(0);
     expect(computeSetAside(Number.NaN, 20)).toBe(0);
+  });
+});
+
+describe('resolveSetAsideAmount', () => {
+  it('moves nothing without a choice or an income', () => {
+    expect(resolveSetAsideAmount(5_000_000, null)).toBe(0);
+    expect(resolveSetAsideAmount(0, { percent: 'custom', customAmount: 50_000 })).toBe(0);
+    expect(resolveSetAsideAmount(Number.NaN, { percent: 10 })).toBe(0);
+  });
+
+  it('rounds a percentage chip exactly like computeSetAside', () => {
+    expect(resolveSetAsideAmount(1_234_567, { percent: 5 })).toBe(61_000);
+  });
+
+  it('takes a typed amount as is, from Rp 1.000 up to the whole income', () => {
+    expect(SET_ASIDE_MIN).toBe(1000);
+    expect(resolveSetAsideAmount(5_000_000, { percent: 'custom', customAmount: 250_000 })).toBe(250_000);
+    expect(resolveSetAsideAmount(5_000_000, { percent: 'custom', customAmount: 1_000 })).toBe(1_000);
+    expect(resolveSetAsideAmount(5_000_000, { percent: 'custom', customAmount: 5_000_000 })).toBe(5_000_000);
+  });
+
+  it('refuses a typed amount under Rp 1.000 or above the income', () => {
+    expect(resolveSetAsideAmount(5_000_000, { percent: 'custom', customAmount: 999 })).toBe(0);
+    expect(resolveSetAsideAmount(5_000_000, { percent: 'custom', customAmount: 5_000_001 })).toBe(0);
+    expect(resolveSetAsideAmount(5_000_000, { percent: 'custom', customAmount: Number.NaN })).toBe(0);
   });
 });

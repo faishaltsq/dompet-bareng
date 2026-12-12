@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 
 import { Colors, Radius, Shadows } from '@/constants/theme';
 import SwipeableModal from '@/components/SwipeableModal';
@@ -13,9 +14,9 @@ import {
   validateChallengeInput,
   type ChallengeInput,
 } from '@/lib/challengesApi';
-import { WEEKLY_52_TOTAL_UNITS, type ChallengeKind } from '@/lib/challenges';
+import { WEEKLY_52_TOTAL_UNITS, formatChallengeDate, type ChallengeKind } from '@/lib/challenges';
 import { daysBetween, groupGoals, localToday, type Goal } from '@/lib/goals';
-import { formatRupiah } from '@/lib/utils';
+import { formatCurrencyInput, formatRupiah, parseCurrencyInput } from '@/lib/utils';
 
 export interface ChallengeStartSheetProps {
   visible: boolean;
@@ -63,10 +64,15 @@ function formatUnit(unit: number): string {
   return `${unit / 1000}rb`;
 }
 
+/** A preset chip or the "Lainnya" chip with a typed value. */
+type ChoiceMode = 'preset' | 'custom';
+
 /**
  * Starting a challenge: pick a kind, then either a goal + unit (52 weeks) or a
- * day target (no-spend). Nothing is written until `validateChallengeInput`
- * accepts the payload, so a stale goal can never reach the table's checks.
+ * day target (no-spend), from the chips or typed after "Lainnya". Nothing is
+ * written until `validateChallengeInput` accepts the payload, so a stale goal or
+ * an out-of-range number can never reach the table's checks. A challenge with
+ * its own name and rule lives on its own screen, one tap away.
  */
 export default function ChallengeStartSheet({
   visible,
@@ -74,7 +80,7 @@ export default function ChallengeStartSheet({
   onClose,
   onCreated,
 }: ChallengeStartSheetProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const router = useRouter();
   const { activeWorkspace } = useWorkspace();
   const workspaceId = activeWorkspace?.id;
@@ -84,7 +90,11 @@ export default function ChallengeStartSheet({
   const [kind, setKind] = useState<ChallengeKind>('weekly_52');
   const [goalId, setGoalId] = useState<string | null>(null);
   const [unit, setUnit] = useState<number>(UNIT_OPTIONS[0]);
+  const [unitMode, setUnitMode] = useState<ChoiceMode>('preset');
+  const [unitText, setUnitText] = useState('');
   const [target, setTarget] = useState<number>(DEFAULT_TARGET);
+  const [targetMode, setTargetMode] = useState<ChoiceMode>('preset');
+  const [targetText, setTargetText] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,7 +106,11 @@ export default function ChallengeStartSheet({
     setKind('weekly_52');
     setGoalId(null);
     setUnit(UNIT_OPTIONS[0]);
+    setUnitMode('preset');
+    setUnitText('');
     setTarget(DEFAULT_TARGET);
+    setTargetMode('preset');
+    setTargetText('');
     setSaving(false);
     setError(null);
   }, [visible]);
@@ -104,10 +118,14 @@ export default function ChallengeStartSheet({
   const selectedGoalId =
     goalId && activeGoals.some(goal => goal.id === goalId) ? goalId : activeGoals[0]?.id ?? null;
 
+  // A typed value counts only while its "Lainnya" chip is selected.
+  const chosenUnit = unitMode === 'custom' ? parseCurrencyInput(unitText) : unit;
+  const chosenTarget = targetMode === 'custom' ? parseCurrencyInput(targetText) : target;
+
   const today = localToday();
   const weeklyStart = today;
   const weeklyEnd = shiftDays(today, WEEKLY_52_SPAN_DAYS);
-  const noSpendEnd = noSpendEndDate(today, target);
+  const noSpendEnd = noSpendEndDate(today, chosenTarget);
 
   const submit = async () => {
     if (saving || !workspaceId) return;
@@ -117,7 +135,7 @@ export default function ChallengeStartSheet({
         ? {
             kind: 'weekly_52',
             goal_id: selectedGoalId,
-            unit_amount: unit,
+            unit_amount: chosenUnit,
             target_count: null,
             start_date: weeklyStart,
             end_date: weeklyEnd,
@@ -126,7 +144,7 @@ export default function ChallengeStartSheet({
             kind: 'no_spend',
             goal_id: null,
             unit_amount: null,
-            target_count: target,
+            target_count: chosenTarget,
             start_date: today,
             end_date: noSpendEnd,
           };
@@ -154,6 +172,25 @@ export default function ChallengeStartSheet({
     onClose();
     router.push({ pathname: '/goal-form' });
   };
+
+  const openCustomForm = () => {
+    onClose();
+    router.push({ pathname: '/challenge-form' });
+  };
+
+  const customChip = (active: boolean, label: string, onPress: () => void) => (
+    <TouchableOpacity
+      style={[styles.chip, active && styles.chipActive]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={label}
+    >
+      <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
+        {t('challengeCustomOption')}
+      </Text>
+    </TouchableOpacity>
+  );
 
   return (
     <SwipeableModal visible={visible} onClose={onClose} scrollable maxHeight={620}>
@@ -218,13 +255,14 @@ export default function ChallengeStartSheet({
 
             <View style={styles.chipsWrap}>
               {UNIT_OPTIONS.map(option => {
-                const active = unit === option;
+                const active = unitMode === 'preset' && unit === option;
                 return (
                   <TouchableOpacity
                     key={option}
                     style={[styles.chip, active && styles.chipActive]}
                     onPress={() => {
                       setUnit(option);
+                      setUnitMode('preset');
                       setError(null);
                     }}
                     accessibilityRole="button"
@@ -237,7 +275,34 @@ export default function ChallengeStartSheet({
                   </TouchableOpacity>
                 );
               })}
+              {customChip(unitMode === 'custom', 'challengeUnit-custom', () => {
+                setUnitMode('custom');
+                setError(null);
+              })}
             </View>
+
+            {unitMode === 'custom' ? (
+              <View style={styles.inputBlock}>
+                <Text style={styles.inputLabel}>{t('challengeUnitCustomLabel')}</Text>
+                <View style={styles.inputWell}>
+                  <Text style={styles.inputPrefix}>Rp</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={unitText}
+                    onChangeText={value => {
+                      setUnitText(formatCurrencyInput(value));
+                      setError(null);
+                    }}
+                    placeholder="25.000"
+                    placeholderTextColor={Colors.textMuted}
+                    keyboardType="number-pad"
+                    maxLength={13}
+                    autoFocus
+                    accessibilityLabel={t('challengeUnitCustomLabel')}
+                  />
+                </View>
+              </View>
+            ) : null}
 
             <Text
               style={styles.total}
@@ -247,7 +312,7 @@ export default function ChallengeStartSheet({
             >
               {t('challengeTotal52').replace(
                 '{amount}',
-                formatRupiah(unit * WEEKLY_52_TOTAL_UNITS)
+                formatRupiah(chosenUnit * WEEKLY_52_TOTAL_UNITS)
               )}
             </Text>
           </>
@@ -258,13 +323,14 @@ export default function ChallengeStartSheet({
 
           <View style={styles.chipsWrap}>
             {NO_SPEND_TARGETS.map(option => {
-              const active = target === option;
+              const active = targetMode === 'preset' && target === option;
               return (
                 <TouchableOpacity
                   key={option}
                   style={[styles.chip, active && styles.chipActive]}
                   onPress={() => {
                     setTarget(option);
+                    setTargetMode('preset');
                     setError(null);
                   }}
                   accessibilityRole="button"
@@ -279,12 +345,40 @@ export default function ChallengeStartSheet({
                 </TouchableOpacity>
               );
             })}
+            {customChip(targetMode === 'custom', 'challengeTarget-custom', () => {
+              setTargetMode('custom');
+              setError(null);
+            })}
           </View>
+
+          {targetMode === 'custom' ? (
+            <View style={styles.inputBlock}>
+              <Text style={styles.inputLabel}>{t('challengeTargetCustomLabel')}</Text>
+              <View style={styles.inputWell}>
+                <TextInput
+                  style={styles.input}
+                  value={targetText}
+                  onChangeText={value => {
+                    setTargetText(value.replace(/[^0-9]/g, ''));
+                    setError(null);
+                  }}
+                  placeholder="10"
+                  placeholderTextColor={Colors.textMuted}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  autoFocus
+                  accessibilityLabel={t('challengeTargetCustomLabel')}
+                />
+              </View>
+            </View>
+          ) : null}
         </>
       )}
 
       <Text style={styles.range} numberOfLines={1}>
-        {kind === 'weekly_52' ? `${weeklyStart} – ${weeklyEnd}` : `${today} – ${noSpendEnd}`}
+        {kind === 'weekly_52'
+          ? `${formatChallengeDate(weeklyStart, language)} – ${formatChallengeDate(weeklyEnd, language)}`
+          : `${formatChallengeDate(today, language)} – ${formatChallengeDate(noSpendEnd, language)}`}
       </Text>
 
       {error ? (
@@ -302,6 +396,25 @@ export default function ChallengeStartSheet({
           fullWidth
         />
       )}
+
+      <TouchableOpacity
+        style={styles.customCta}
+        onPress={openCustomForm}
+        accessibilityRole="button"
+        accessibilityLabel={t('challengeCustomCta')}
+        activeOpacity={0.85}
+      >
+        <Ionicons name="create-outline" size={18} color={Colors.primary} />
+        <View style={styles.customCtaText}>
+          <Text style={styles.customCtaTitle} numberOfLines={1}>
+            {t('challengeCustomCta')}
+          </Text>
+          <Text style={styles.customCtaDesc} numberOfLines={2}>
+            {t('challengeCustomCtaDesc')}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+      </TouchableOpacity>
     </SwipeableModal>
   );
 }
@@ -392,5 +505,65 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.expense,
     marginBottom: 10,
+  },
+  inputBlock: {
+    gap: 6,
+    marginBottom: 10,
+  },
+  inputLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  inputWell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: Colors.surfaceInset,
+    borderRadius: Radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    ...Shadows.inset,
+  },
+  inputPrefix: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.textMuted,
+  },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.textDark,
+    padding: 0,
+  },
+  customCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.primarySoft,
+    borderStyle: 'dashed',
+  },
+  customCtaText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  customCtaTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.primary,
+  },
+  customCtaDesc: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.textMuted,
+    lineHeight: 15,
   },
 });

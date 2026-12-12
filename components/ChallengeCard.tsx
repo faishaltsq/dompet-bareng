@@ -3,30 +3,49 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Colors, Radius, Shadows } from '@/constants/theme';
-import OtterMascot from '@/components/OtterMascot';
+import OtterMascot, { type OtterVariant } from '@/components/OtterMascot';
 import { AnimatedProgressBar } from '@/components/Animated';
-import { useLanguage } from '@/context/LanguageContext';
-import type {
-  Challenge,
-  NoSpendDayState,
-  NoSpendProgress,
-  Weekly52Progress,
+import { useLanguage, type TranslationKey } from '@/context/LanguageContext';
+import {
+  challengeTitleKey,
+  formatChallengeDate,
+  type Challenge,
+  type ChallengePeriod,
+  type NoSpendDayState,
+  type NoSpendProgress,
+  type SaveRegularProgress,
+  type SpendCapProgress,
+  type Weekly52Progress,
 } from '@/lib/challenges';
 import { localToday, type Goal } from '@/lib/goals';
-import { formatRupiah } from '@/lib/utils';
+import { formatRupiah, getLocalizedCategory } from '@/lib/utils';
 
 export interface ChallengeCardProps {
   challenge: Challenge;
-  /** Goal behind a weekly_52 challenge; its title is the card subtitle. */
+  /** Goal behind a weekly_52 or save_regular challenge; its title is the card subtitle. */
   goal?: Goal;
   weekly52?: Weekly52Progress;
   noSpend?: NoSpendProgress;
+  saveRegular?: SaveRegularProgress;
+  spendCap?: SpendCapProgress;
   onDeposit?: (goal: Goal, amount: number) => void;
   /** The caller confirms and calls `endChallenge`; the card never decides alone. */
   onEnd: () => void;
 }
 
 const CHALLENGE_WEEKS = 52;
+
+/** Past a month the no-spend calendar would outgrow the card; a bar says the same. */
+const NO_SPEND_GRID_MAX_DAYS = 31;
+
+/** From this share of a spending cap the bar turns amber. */
+const CAP_WARNING_RATIO = 0.8;
+
+const PERIOD_LABEL_KEY: Record<ChallengePeriod, TranslationKey> = {
+  day: 'challengePeriodDay',
+  week: 'challengePeriodWeek',
+  month: 'challengePeriodMonth',
+};
 
 const DAY_STYLE: Record<NoSpendDayState, object> = {
   clean: { backgroundColor: Colors.income },
@@ -35,44 +54,213 @@ const DAY_STYLE: Record<NoSpendDayState, object> = {
   future: { borderWidth: 1, borderColor: Colors.surfaceInset },
 };
 
+function percent(part: number, whole: number): number {
+  if (whole <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((part / whole) * 100)));
+}
+
 /**
- * One challenge: the 52-week variant counts weeks and offers the next deposit,
- * the no-spend variant draws the calendar. Every money string is single-line and
- * shrinkable, so a long rupiah amount can never push the card wider than the screen.
+ * One challenge, drawn by kind: the 52-week ladder and regular saving count
+ * periods and offer the next deposit, no-spend draws the calendar (a bar past a
+ * month) and a spending cap draws how much of it is used. Every money string is
+ * single-line and shrinkable, so a long rupiah amount can never push the card
+ * wider than the screen.
  */
 export default function ChallengeCard({
   challenge,
   goal,
   weekly52,
   noSpend,
+  saveRegular,
+  spendCap,
   onDeposit,
   onEnd,
 }: ChallengeCardProps) {
-  const { t } = useLanguage();
-  const isWeekly = challenge.kind === 'weekly_52';
-  const status = isWeekly ? weekly52?.status : noSpend?.status;
+  const { t, language } = useLanguage();
+  const { kind } = challenge;
 
-  const otterVariant =
+  const status =
+    kind === 'weekly_52'
+      ? weekly52?.status
+      : kind === 'no_spend'
+        ? noSpend?.status
+        : kind === 'save_regular'
+          ? saveRegular?.status
+          : spendCap?.status;
+
+  const capNearLimit = Boolean(spendCap) && (spendCap?.usedRatio ?? 0) >= CAP_WARNING_RATIO;
+
+  const otterVariant: OtterVariant =
     status === 'done'
       ? 'rich'
       : status === 'failed'
         ? 'crying'
         : status === 'behind'
           ? 'reminder'
-          : 'happy';
+          : status === 'upcoming'
+            ? 'sleeping'
+            : capNearLimit
+              ? 'panic'
+              : 'happy';
 
-  const title = isWeekly ? t('challengeWeekly52Title') : t('challengeNoSpendTitle');
-  const subtitle = isWeekly ? goal?.title ?? null : null;
+  const title = challenge.title ?? t(challengeTitleKey(kind));
+  const categoryLabel = challenge.category
+    ? getLocalizedCategory(challenge.category, language)
+    : t('challengeCategoryAll');
+  // Savings name their goal; spending rules name what they watch. The no-spend
+  // preset watches everything and has always gone without a subtitle.
+  const subtitle =
+    kind === 'weekly_52' || kind === 'save_regular'
+      ? goal?.title ?? null
+      : kind === 'spend_cap' || challenge.title || challenge.category
+        ? categoryLabel
+        : null;
+
   const canEnd = challenge.ended_at == null && challenge.end_date >= localToday();
-  const dateRange = `${challenge.start_date} – ${challenge.end_date}`;
+  const dateRange = `${formatChallengeDate(challenge.start_date, language)} – ${formatChallengeDate(
+    challenge.end_date,
+    language
+  )}`;
+  const startsOn = t('challengeStartsOn').replace(
+    '{date}',
+    formatChallengeDate(challenge.start_date, language)
+  );
 
-  const depositAmount = weekly52
-    ? weekly52.amountToCatchUp > 0
-      ? weekly52.amountToCatchUp
-      : weekly52.amountThisWeek
-    : 0;
+  // The next deposit: the catch-up when behind, otherwise this period's amount,
+  // never more than what is left of a regular-saving run.
+  let depositAmount = 0;
+  if (kind === 'weekly_52' && weekly52 && weekly52.status !== 'done') {
+    depositAmount = weekly52.amountToCatchUp > 0 ? weekly52.amountToCatchUp : weekly52.amountThisWeek;
+  } else if (
+    kind === 'save_regular' &&
+    saveRegular &&
+    (saveRegular.status === 'on_track' || saveRegular.status === 'behind')
+  ) {
+    const next = saveRegular.amountToCatchUp > 0 ? saveRegular.amountToCatchUp : saveRegular.amountPerPeriod;
+    depositAmount = Math.min(next, Math.max(0, saveRegular.grandTotal - saveRegular.savedSoFar));
+  }
   const depositLabel = t('challengeDepositWeek').replace('{amount}', formatRupiah(depositAmount));
-  const showDeposit = Boolean(weekly52) && weekly52?.status !== 'done' && Boolean(goal) && Boolean(onDeposit);
+  const showDeposit = depositAmount > 0 && Boolean(goal) && Boolean(onDeposit);
+
+  let body: React.ReactNode = (
+    <Text style={styles.mutedRange} numberOfLines={1}>
+      {dateRange}
+    </Text>
+  );
+
+  if (kind === 'weekly_52' && weekly52) {
+    body = (
+      <>
+        <View style={styles.progressWrap}>
+          <AnimatedProgressBar
+            progress={percent(weekly52.completedWeeks, CHALLENGE_WEEKS)}
+            color={Colors.primary}
+            height={8}
+          />
+        </View>
+        <View style={styles.metaRow}>
+          <Text style={styles.weekLabel} numberOfLines={1}>
+            {t('challengeWeekLabel').replace('{n}', String(weekly52.weekNumber))}
+          </Text>
+          <Text style={styles.weeksDone} numberOfLines={1}>
+            {weekly52.completedWeeks}/{CHALLENGE_WEEKS}
+          </Text>
+        </View>
+      </>
+    );
+  } else if (kind === 'save_regular' && saveRegular) {
+    const periodLabel = t(PERIOD_LABEL_KEY[challenge.period ?? 'day']);
+    body = (
+      <>
+        <View style={styles.progressWrap}>
+          <AnimatedProgressBar
+            progress={percent(saveRegular.completedPeriods, saveRegular.totalPeriods)}
+            color={Colors.primary}
+            height={8}
+          />
+        </View>
+        <View style={styles.metaRow}>
+          <Text style={styles.weekLabel} numberOfLines={1}>
+            {saveRegular.status === 'upcoming'
+              ? startsOn
+              : t('challengePeriodProgress')
+                  .replace('{label}', periodLabel)
+                  .replace('{n}', String(saveRegular.periodNumber))
+                  .replace('{total}', String(saveRegular.totalPeriods))}
+          </Text>
+          <Text style={styles.metaValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+            {t('challengeSavedOf')
+              .replace('{saved}', formatRupiah(saveRegular.savedSoFar))
+              .replace('{total}', formatRupiah(saveRegular.grandTotal))}
+          </Text>
+        </View>
+      </>
+    );
+  } else if (kind === 'spend_cap' && spendCap) {
+    const barColor =
+      spendCap.status === 'failed' ? Colors.expense : capNearLimit ? Colors.warning : Colors.primary;
+    body = (
+      <>
+        <View style={styles.progressWrap}>
+          <AnimatedProgressBar
+            progress={percent(spendCap.spent, spendCap.cap)}
+            color={barColor}
+            height={8}
+          />
+        </View>
+        <Text style={styles.progressText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+          {t('challengeSpentOf')
+            .replace('{spent}', formatRupiah(spendCap.spent))
+            .replace('{cap}', formatRupiah(spendCap.cap))}
+        </Text>
+        {spendCap.status === 'failed' ? (
+          <Text style={styles.failed} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+            {t('challengeCapOver').replace('{amount}', formatRupiah(spendCap.spent - spendCap.cap))}
+          </Text>
+        ) : spendCap.status === 'upcoming' ? (
+          <Text style={styles.mutedRange} numberOfLines={1}>
+            {startsOn}
+          </Text>
+        ) : spendCap.status === 'on_track' ? (
+          <Text style={styles.metaLine} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+            {t('challengeCapLeft')
+              .replace('{amount}', formatRupiah(spendCap.remaining))
+              .replace('{daily}', formatRupiah(spendCap.dailyAllowance))}
+          </Text>
+        ) : null}
+      </>
+    );
+  } else if (kind === 'no_spend' && noSpend) {
+    body = (
+      <>
+        <Text style={styles.progressText} numberOfLines={1}>
+          {t('challengeNoSpendProgress')
+            .replace('{n}', String(noSpend.cleanDays))
+            .replace('{target}', String(noSpend.target))}
+        </Text>
+        {noSpend.days.length > NO_SPEND_GRID_MAX_DAYS ? (
+          <View style={styles.progressWrap}>
+            <AnimatedProgressBar
+              progress={percent(noSpend.cleanDays, noSpend.target)}
+              color={Colors.income}
+              height={8}
+            />
+          </View>
+        ) : (
+          <View style={styles.daysGrid}>
+            {noSpend.days.map(day => (
+              <View key={day.date} testID={`no-spend-${day.state}`} style={[styles.dayCell, DAY_STYLE[day.state]]} />
+            ))}
+          </View>
+        )}
+        {noSpend.status === 'upcoming' ? (
+          <Text style={styles.mutedRange} numberOfLines={1}>
+            {startsOn}
+          </Text>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <View style={styles.card}>
@@ -90,84 +278,35 @@ export default function ChallengeCard({
         <OtterMascot variant={otterVariant} size="sm" animated={false} accessible={false} />
       </View>
 
-      {isWeekly ? (
-        weekly52 ? (
-          <>
-            <View style={styles.progressWrap}>
-              <AnimatedProgressBar
-                progress={Math.round((weekly52.completedWeeks / CHALLENGE_WEEKS) * 100)}
-                color={Colors.primary}
-                height={8}
-              />
-            </View>
+      {body}
 
-            <View style={styles.metaRow}>
-              <Text style={styles.weekLabel} numberOfLines={1}>
-                {t('challengeWeekLabel').replace('{n}', String(weekly52.weekNumber))}
-              </Text>
-              <Text style={styles.weeksDone} numberOfLines={1}>
-                {weekly52.completedWeeks}/{CHALLENGE_WEEKS}
-              </Text>
-            </View>
-
-            {weekly52.status === 'done' ? (
-              <Text style={styles.done} numberOfLines={2}>
-                {t('challengeDone')}
-              </Text>
-            ) : showDeposit && goal && onDeposit ? (
-              <TouchableOpacity
-                style={styles.depositBtn}
-                onPress={() => onDeposit(goal, depositAmount)}
-                accessibilityRole="button"
-                accessibilityLabel={depositLabel}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="add" size={14} color={Colors.textOnPrimary} />
-                <Text
-                  style={styles.depositText}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}
-                >
-                  {depositLabel}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-          </>
-        ) : (
-          <Text style={styles.mutedRange} numberOfLines={1}>
-            {dateRange}
-          </Text>
-        )
-      ) : noSpend ? (
-        <>
-          <Text style={styles.progressText} numberOfLines={1}>
-            {t('challengeNoSpendProgress')
-              .replace('{n}', String(noSpend.cleanDays))
-              .replace('{target}', String(noSpend.target))}
-          </Text>
-
-          <View style={styles.daysGrid}>
-            {noSpend.days.map(day => (
-              <View key={day.date} testID={`no-spend-${day.state}`} style={[styles.dayCell, DAY_STYLE[day.state]]} />
-            ))}
-          </View>
-
-          {noSpend.status === 'done' ? (
-            <Text style={styles.done} numberOfLines={2}>
-              {t('challengeDone')}
-            </Text>
-          ) : noSpend.status === 'failed' ? (
-            <Text style={styles.failed} numberOfLines={2}>
-              {t('challengeFailed')}
-            </Text>
-          ) : null}
-        </>
-      ) : (
-        <Text style={styles.mutedRange} numberOfLines={1}>
-          {dateRange}
+      {status === 'done' ? (
+        <Text style={styles.done} numberOfLines={2}>
+          {t('challengeDone')}
         </Text>
-      )}
+      ) : status === 'failed' ? (
+        <Text style={styles.failed} numberOfLines={2}>
+          {t('challengeFailed')}
+        </Text>
+      ) : showDeposit && goal && onDeposit ? (
+        <TouchableOpacity
+          style={styles.depositBtn}
+          onPress={() => onDeposit(goal, depositAmount)}
+          accessibilityRole="button"
+          accessibilityLabel={depositLabel}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="add" size={14} color={Colors.textOnPrimary} />
+          <Text
+            style={styles.depositText}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
+            {depositLabel}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
 
       {canEnd ? (
         <TouchableOpacity
@@ -235,6 +374,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     color: Colors.primary,
+  },
+  metaValue: {
+    flexShrink: 1,
+    textAlign: 'right',
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.primary,
+  },
+  metaLine: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textSecondary,
   },
   depositBtn: {
     flexDirection: 'row',

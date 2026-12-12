@@ -29,10 +29,10 @@ import ChallengeStartSheet from '@/components/ChallengeStartSheet';
 import { useGoals } from '@/hooks/useGoals';
 import { useChallenges } from '@/hooks/useChallenges';
 import { computeEnvelopeBalance } from '@/lib/envelopeAccounting';
-import { isChallengeActive, type Challenge } from '@/lib/challenges';
+import { challengeTitleKey, isChallengeVisible, type Challenge } from '@/lib/challenges';
 import { endChallenge } from '@/lib/challengesApi';
 import { showConfirm } from '@/lib/confirm';
-import { daysBetween, groupGoals, localToday, type Goal, type GoalStatus } from '@/lib/goals';
+import { groupGoals, localToday, type Goal, type GoalStatus } from '@/lib/goals';
 import { formatRupiah } from '@/lib/utils';
 
 const SEGMENTS: GoalStatus[] = ['active', 'achieved', 'overdue'];
@@ -74,6 +74,8 @@ export default function GoalsScreen() {
     streak,
     weekly52ById,
     noSpendById,
+    saveRegularById,
+    spendCapById,
     refresh: refreshChallenges,
   } = useChallenges(activeWorkspace?.id, goalsVersion);
 
@@ -123,12 +125,7 @@ export default function GoalsScreen() {
   // Live challenges plus the ones that settled in the last week: a result card is
   // worth seeing once, then it gets out of the way of the next challenge.
   const visibleChallenges = useMemo(
-    () =>
-      challenges.filter(challenge => {
-        if (isChallengeActive(challenge, today)) return true;
-        if (challenge.ended_at != null) return false;
-        return daysBetween(challenge.end_date, today) <= 7;
-      }),
+    () => challenges.filter(challenge => isChallengeVisible(challenge, today)),
     [challenges, today]
   );
 
@@ -150,8 +147,7 @@ export default function GoalsScreen() {
 
   const handleEndChallenge = useCallback(
     (challenge: Challenge) => {
-      const title =
-        challenge.kind === 'weekly_52' ? t('challengeWeekly52Title') : t('challengeNoSpendTitle');
+      const title = challenge.title ?? t(challengeTitleKey(challenge.kind));
       showConfirm(t('cancel'), title, t('challengeEndConfirm'), t('challengeEnd'), () => {
         void (async () => {
           try {
@@ -231,6 +227,8 @@ export default function GoalsScreen() {
             goal={goals.find(goal => goal.id === challenge.goal_id)}
             weekly52={weekly52ById[challenge.id]}
             noSpend={noSpendById[challenge.id]}
+            saveRegular={saveRegularById[challenge.id]}
+            spendCap={spendCapById[challenge.id]}
             onDeposit={handleChallengeDeposit}
             onEnd={() => handleEndChallenge(challenge)}
           />

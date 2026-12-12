@@ -1,6 +1,7 @@
 /**
  * Challenges of one workspace plus everything they are derived from: the weekly
- * saving streak, the 52-week progress per challenge and the no-spend calendar.
+ * saving streak and the progress of every challenge still on screen (52-week
+ * ladder, no-spend calendar, regular saving, spending cap).
  *
  * Deliberately no realtime channel here: the screens refetch on focus and the
  * caller passes a `goalsVersion` that changes whenever a goal does, which is how
@@ -10,17 +11,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   computeNoSpend,
+  computeSaveRegular,
   computeSavingStreak,
+  computeSpendCap,
   computeWeekly52,
-  isChallengeActive,
+  isChallengeVisible,
   type Challenge,
   type NoSpendProgress,
+  type SaveRegularProgress,
   type SavingStreak,
+  type SpendCapProgress,
   type Weekly52Progress,
 } from '../lib/challenges';
-import { listChallenges, listExpenseDates } from '../lib/challengesApi';
+import { listChallenges, listExpenseDates, sumExpenses } from '../lib/challengesApi';
 import { listDepositDates, listContributionLedger } from '../lib/goalsApi';
-import { localToday, type LedgerRow } from '../lib/goals';
+import { localToday, toLocalDateString, type LedgerRow } from '../lib/goals';
 
 /** The streak card shows eight weeks; the record needs enough history to be a record. */
 export const STREAK_WINDOW_WEEKS = 26;
@@ -45,11 +50,25 @@ function netSaved(rows: LedgerRow[]): number {
   return net;
 }
 
+/** Ledger rows whose local day falls inside the challenge, ends included. */
+function rowsWithin(rows: LedgerRow[], start: string, end: string): LedgerRow[] {
+  return rows.filter((row) => {
+    const day = toLocalDateString(row.created_at);
+    return day >= start && day <= end;
+  });
+}
+
+type GoalChallenge = Challenge & { goal_id: string };
+
+const hasGoal = (challenge: Challenge): challenge is GoalChallenge => challenge.goal_id != null;
+
 export type UseChallengesResult = {
   challenges: Challenge[];
   streak: SavingStreak;
   weekly52ById: Record<string, Weekly52Progress>;
   noSpendById: Record<string, NoSpendProgress>;
+  saveRegularById: Record<string, SaveRegularProgress>;
+  spendCapById: Record<string, SpendCapProgress>;
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -60,6 +79,8 @@ export function useChallenges(workspaceId?: string, goalsVersion?: string): UseC
   const [streak, setStreak] = useState<SavingStreak>(() => computeSavingStreak([], localToday()));
   const [weekly52ById, setWeekly52ById] = useState<Record<string, Weekly52Progress>>({});
   const [noSpendById, setNoSpendById] = useState<Record<string, NoSpendProgress>>({});
+  const [saveRegularById, setSaveRegularById] = useState<Record<string, SaveRegularProgress>>({});
+  const [spendCapById, setSpendCapById] = useState<Record<string, SpendCapProgress>>({});
   const [loading, setLoading] = useState<boolean>(Boolean(workspaceId));
   const [error, setError] = useState<string | null>(null);
 
@@ -81,11 +102,17 @@ export function useChallenges(workspaceId?: string, goalsVersion?: string): UseC
     const requestId = ++requestIdRef.current;
     const isCurrent = () => mountedRef.current && requestIdRef.current === requestId;
 
+    const clearProgress = () => {
+      setWeekly52ById({});
+      setNoSpendById({});
+      setSaveRegularById({});
+      setSpendCapById({});
+    };
+
     if (!target) {
       setChallenges([]);
       setStreak(computeSavingStreak([], localToday()));
-      setWeekly52ById({});
-      setNoSpendById({});
+      clearProgress();
       setLoading(false);
       setError(null);
       return;
@@ -99,31 +126,45 @@ export function useChallenges(workspaceId?: string, goalsVersion?: string): UseC
       ]);
       if (!isCurrent()) return;
 
-      const active = rows.filter((challenge) => isChallengeActive(challenge, today));
-      const weekly = active.filter(
-        (challenge): challenge is Challenge & { goal_id: string } =>
-          challenge.kind === 'weekly_52' && challenge.goal_id != null
+      // Running challenges and the ones that ran out this week: a result card
+      // needs its numbers too. A challenge the user stopped is never re-read.
+      const visible = rows.filter((challenge) => isChallengeVisible(challenge, today));
+      const weekly = visible.filter(
+        (challenge): challenge is GoalChallenge => challenge.kind === 'weekly_52' && hasGoal(challenge)
       );
-      const noSpend = active.filter((challenge) => challenge.kind === 'no_spend');
+      const saving = visible.filter(
+        (challenge): challenge is GoalChallenge => challenge.kind === 'save_regular' && hasGoal(challenge)
+      );
+      const noSpend = visible.filter((challenge) => challenge.kind === 'no_spend');
+      const caps = visible.filter((challenge) => challenge.kind === 'spend_cap');
 
       // The list and the streak don't depend on the progress queries, so they
       // land first: a failing ledger must dim the progress, not blank the tab.
       setChallenges(rows);
       setStreak(computeSavingStreak(depositDates, today));
-      setWeekly52ById({});
-      setNoSpendById({});
+      clearProgress();
 
-      // Only what the active challenges need, in one round of parallel queries:
-      // a finished challenge is never re-read just to be drawn greyed out.
-      const [ledgers, expenseDates] = await Promise.all([
+      // One round of parallel queries, one per challenge on screen.
+      const [weeklyLedgers, savingLedgers, expenseDates, spentTotals] = await Promise.all([
         Promise.all(
-          weekly.map((challenge) =>
-            listContributionLedger(challenge.goal_id, challenge.start_date)
+          weekly.map((challenge) => listContributionLedger(challenge.goal_id, challenge.start_date))
+        ),
+        // From the day before: the server compares a bare date as UTC midnight,
+        // which is 07:00 WIB, so an early-morning deposit on day one would be lost.
+        // The rows are then cut to the challenge's own local days.
+        Promise.all(
+          saving.map((challenge) =>
+            listContributionLedger(challenge.goal_id, shiftLocalDate(challenge.start_date, -1))
           )
         ),
         Promise.all(
           noSpend.map((challenge) =>
-            listExpenseDates(target, challenge.start_date, challenge.end_date)
+            listExpenseDates(target, challenge.start_date, challenge.end_date, challenge.category)
+          )
+        ),
+        Promise.all(
+          caps.map((challenge) =>
+            sumExpenses(target, challenge.start_date, challenge.end_date, challenge.category)
           )
         ),
       ]);
@@ -131,7 +172,13 @@ export function useChallenges(workspaceId?: string, goalsVersion?: string): UseC
 
       const weeklyProgress: Record<string, Weekly52Progress> = {};
       weekly.forEach((challenge, index) => {
-        weeklyProgress[challenge.id] = computeWeekly52(challenge, netSaved(ledgers[index]), today);
+        weeklyProgress[challenge.id] = computeWeekly52(challenge, netSaved(weeklyLedgers[index]), today);
+      });
+
+      const savingProgress: Record<string, SaveRegularProgress> = {};
+      saving.forEach((challenge, index) => {
+        const inRange = rowsWithin(savingLedgers[index], challenge.start_date, challenge.end_date);
+        savingProgress[challenge.id] = computeSaveRegular(challenge, netSaved(inRange), today);
       });
 
       const noSpendProgress: Record<string, NoSpendProgress> = {};
@@ -139,8 +186,15 @@ export function useChallenges(workspaceId?: string, goalsVersion?: string): UseC
         noSpendProgress[challenge.id] = computeNoSpend(challenge, expenseDates[index], today);
       });
 
+      const capProgress: Record<string, SpendCapProgress> = {};
+      caps.forEach((challenge, index) => {
+        capProgress[challenge.id] = computeSpendCap(challenge, spentTotals[index], today);
+      });
+
       setWeekly52ById(weeklyProgress);
+      setSaveRegularById(savingProgress);
       setNoSpendById(noSpendProgress);
+      setSpendCapById(capProgress);
       setError(null);
     } catch (failure) {
       if (!isCurrent()) return;
@@ -155,5 +209,15 @@ export function useChallenges(workspaceId?: string, goalsVersion?: string): UseC
     void refresh();
   }, [workspaceId, goalsVersion, refresh]);
 
-  return { challenges, streak, weekly52ById, noSpendById, loading, error, refresh };
+  return {
+    challenges,
+    streak,
+    weekly52ById,
+    noSpendById,
+    saveRegularById,
+    spendCapById,
+    loading,
+    error,
+    refresh,
+  };
 }

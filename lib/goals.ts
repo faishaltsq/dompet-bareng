@@ -311,6 +311,26 @@ export function computeSetAside(income: number, percent: SetAsidePercent): numbe
   return Math.floor((income * percent) / 100 / 1000) * 1000;
 }
 
+/** Smallest typed set-aside worth moving; the same floor the percentage chips round to. */
+export const SET_ASIDE_MIN = 1000;
+
+/** A percentage chip, or "Lainnya" with the rupiah the user typed. */
+export type SetAsideSelection =
+  | { percent: SetAsidePercent }
+  | { percent: 'custom'; customAmount: number };
+
+/**
+ * Rupiah that leaves an income for a goal. A typed amount is taken as is, but
+ * only between Rp 1.000 and the income itself; anything else moves nothing (0),
+ * which the income form treats as "fix the amount first".
+ */
+export function resolveSetAsideAmount(income: number, selection: SetAsideSelection | null): number {
+  if (!selection || !Number.isFinite(income) || income <= 0) return 0;
+  if (selection.percent !== 'custom') return computeSetAside(income, selection.percent);
+  const amount = Math.floor(selection.customAmount);
+  return Number.isFinite(amount) && amount >= SET_ASIDE_MIN && amount <= income ? amount : 0;
+}
+
 /**
  * Monday-first calendar grid for one month: seven columns, whole weeks only.
  * Cells outside the month are `null` so the picker renders a blank, and the
@@ -336,11 +356,18 @@ export function buildMonthGrid(year: number, monthIndex: number): (string | null
   return cells;
 }
 
+/** A goal deadline preset: whole months after the start, see `addMonthsClamped`. */
+export function durationPresetToDate(start: string, months: 3 | 6 | 12): string {
+  return addMonthsClamped(start, months);
+}
+
 /**
  * Adds whole months to a 'YYYY-MM-DD' date, clamping to the last day of the
  * target month (31 Jan + 1 month = 28/29 Feb) instead of overflowing into March.
+ * Always counted from `start`, so 31 Jan + 2 months is 31 Mar, not 28 Mar —
+ * the same answer as Postgres `date + interval 'n months'`.
  */
-export function durationPresetToDate(start: string, months: 3 | 6 | 12): string {
+export function addMonthsClamped(start: string, months: number): string {
   const [year, month, day] = start.split('-').map(Number);
   const targetMonthIndex = month - 1 + months;
   const targetYear = year + Math.floor(targetMonthIndex / 12);
