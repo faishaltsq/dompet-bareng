@@ -28,6 +28,13 @@ const MONTHS_EN = [
 const DAYS_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const DAYS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+/**
+ * A day cell is a seventh of the sheet wide and almost as tall, so the sheet stops growing
+ * here. Uncapped, a desktop window made each day ~254px tall and pushed most of the month
+ * out of the 520px sheet. Phones are narrower than this, so they look the same.
+ */
+const SHEET_MAX_WIDTH = 460;
+
 function parseDateKey(value: string | null): { year: number; monthIndex: number } | null {
   if (!value) return null;
   const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(value);
@@ -84,7 +91,7 @@ export default function GoalDatePicker({
   const cells = buildMonthGrid(viewYear, viewMonth);
 
   return (
-    <SwipeableModal visible={visible} onClose={onClose} maxHeight={520}>
+    <SwipeableModal visible={visible} onClose={onClose} maxHeight={520} style={styles.sheet}>
       <View style={styles.container}>
         <View style={styles.headerRow}>
           <TouchableOpacity
@@ -163,6 +170,11 @@ export default function GoalDatePicker({
 }
 
 const styles = StyleSheet.create({
+  sheet: {
+    width: '100%',
+    maxWidth: SHEET_MAX_WIDTH,
+    alignSelf: 'center',
+  },
   container: {
     paddingHorizontal: 4,
     paddingBottom: 12,

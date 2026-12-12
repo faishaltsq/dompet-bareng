@@ -34,9 +34,17 @@ vi.mock('@expo/vector-icons', () => ({
   Ionicons: (props: any) => React.createElement('Ionicons', props),
 }));
 
+// Forwards the sheet props, so a test can check how a picker sizes its sheet.
 vi.mock('@/components/SwipeableModal', () => ({
-  default: ({ visible, children }: { visible: boolean; children?: React.ReactNode }) =>
-    visible ? React.createElement('SwipeableModal', null, children) : null,
+  default: ({
+    visible,
+    children,
+    ...sheetProps
+  }: {
+    visible: boolean;
+    children?: React.ReactNode;
+    [prop: string]: unknown;
+  }) => (visible ? React.createElement('SwipeableModal', sheetProps, children) : null),
 }));
 
 // `t` returns the key so a missing month-name lookup cannot be mistaken for a real label.
@@ -269,6 +277,15 @@ describe('GoalDatePicker', () => {
     });
 
     expect(renderer.toJSON()).toBeNull();
+  });
+
+  it('keeps its sheet narrow on a wide web window so every week of the month fits', async () => {
+    const { renderer } = await renderPicker();
+
+    // A day cell is a seventh of the sheet wide and almost as tall. Uncapped, a 1900px web
+    // window made each one ~254px tall, so most of the month fell outside the 520px sheet.
+    const sheet = renderer.root.findByType('SwipeableModal' as any);
+    expect(sheet.props.style).toMatchObject({ width: '100%', maxWidth: 460, alignSelf: 'center' });
   });
 });
 
